@@ -140,7 +140,7 @@ internal fun BellLaboratoryScreen() {
 
 @Composable
 internal fun AudioLaboratoryHome(activity: MainActivity, initialLab: String = "实时音频") {
-    var lab by rememberSaveable { mutableStateOf(initialLab) }
+    var lab by rememberSaveable(initialLab) { mutableStateOf(initialLab) }
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
