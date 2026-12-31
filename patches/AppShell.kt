@@ -70,8 +70,7 @@ internal fun AudioAppShell(activity: MainActivity) {
                     Text("连接管理、使用帮助与应用信息", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     ActivationCenter()
                     WirelessDebuggingGuide()
-                    LaunchedEffect(Unit) { refreshShizukuState() }
-    Card(shape = RoundedCornerShape(20.dp)) {
+                    Card(shape = RoundedCornerShape(20.dp)) {
                         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("关于中华音律实验室", style = MaterialTheme.typography.titleMedium)
                             Text("以传统律学为核心，结合现代声音分析与音频实验。理论计算、系统授权和实际音频处理分别验证。")
@@ -133,6 +132,7 @@ private fun ActivationCenter() {
             else -> "尚未授权"
         }
     }
+    LaunchedEffect(Unit) { refreshShizukuState() }
     Card(shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("激活中心", style = MaterialTheme.typography.titleLarge)
