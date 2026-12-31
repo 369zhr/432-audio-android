@@ -58,6 +58,7 @@ jobs:
         run: |
           mkdir -p source/app/src/main/java/com/example/audi432 source/app/src/test/java/com/example/audi432
           cp patches/TraditionalMusicLab.kt source/app/src/main/java/com/example/audi432/TraditionalMusicLab.kt
+          cp patches/AppSessionState.kt source/app/src/main/java/com/example/audi432/AppSessionState.kt
           cp patches/HistoricalTuningCatalog.kt source/app/src/main/java/com/example/audi432/HistoricalTuningCatalog.kt
           cp patches/AppShell.kt source/app/src/main/java/com/example/audi432/AppShell.kt
           cp patches/JadeHome.kt source/app/src/main/java/com/example/audi432/JadeHome.kt
