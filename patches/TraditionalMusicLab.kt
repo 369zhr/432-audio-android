@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -195,7 +196,7 @@ internal fun TraditionalMusicLab() {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
                             Text(name, style = MaterialTheme.typography.titleMedium)
-                            Text(TraditionalToneEngine.nearestLueName(hz / config.huangzhongHz, law) + "律位",
+                            Text(TraditionalToneEngine.nearestLueName(hz / config.huangzhongHz, lawName) + "律位",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text("%.3f Hz".format(hz), style = MaterialTheme.typography.bodyMedium)
