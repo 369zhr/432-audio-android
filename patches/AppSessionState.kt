@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.setValue
 
 /** Shared application-level music state. UI pages observe this state instead of owning copies. */
@@ -40,6 +41,14 @@ internal object ToneSession {
             if (pitchSelectionKind == PitchSelectionKind.FIVE_TONE) selectedToneIndex else selectedLyuIndex)
     var activeHistoricalSchemeId by mutableStateOf(HistoricalTuningCatalog.DEFAULT_SCHEME_ID)
         private set
+
+    private val undoStack = mutableStateListOf<ToneSessionSnapshot>()
+    val canUndo: Boolean get() = undoStack.isNotEmpty()
+
+    private fun rememberUndo(snapshot: ToneSessionSnapshot) {
+        undoStack.add(snapshot)
+        if (undoStack.size > 30) undoStack.removeAt(0)
+    }
 
     private var initialized = false
 
@@ -85,7 +94,7 @@ internal object ToneSession {
     )
 
     fun restore(context: Context, snapshot: ToneSessionSnapshot) {
-        updateConfig(context, snapshot.config)
+        applyConfig(context, snapshot.config)
         selectedToneIndex = snapshot.selectedToneIndex.coerceIn(0, 4)
         selectedLyuIndex = snapshot.selectedLyuIndex.coerceIn(0, 11)
         pitchSelectionKind = snapshot.pitchSelectionKind
@@ -97,19 +106,27 @@ internal object ToneSession {
             .apply()
     }
 
+    fun undoLast(context: Context) {
+        if (undoStack.isNotEmpty()) restore(context, undoStack.removeAt(undoStack.lastIndex))
+    }
+
     fun resetForLaw(context: Context, law: LawMode) {
-        updateConfig(context, ToneConfig(law))
+        val before = snapshot()
+        applyConfig(context, ToneConfig(law))
         selectedToneIndex = 0
         selectedLyuIndex = 0
         pitchSelectionKind = PitchSelectionKind.FIVE_TONE
-        context.applicationContext.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit()
-            .putInt("selected_tone_index", 0)
-            .putInt("selected_lyu_index", 0)
-            .putString("pitch_selection_kind", PitchSelectionKind.FIVE_TONE.name)
-            .apply()
+        persistSelection(context)
+        if (before != snapshot()) rememberUndo(before)
     }
 
     fun updateConfig(context: Context, next: ToneConfig) {
+        val before = snapshot()
+        applyConfig(context, next)
+        if (before != snapshot()) rememberUndo(before)
+    }
+
+    private fun applyConfig(context: Context, next: ToneConfig) {
         val safeHz = if (next.huangzhongHz.isFinite()) next.huangzhongHz.coerceIn(220f, 440f) else 256f
         val safe = next.copy(huangzhongHz = safeHz, gongIndex = next.gongIndex.coerceIn(0, 11))
         config = safe
@@ -121,25 +138,31 @@ internal object ToneSession {
             .putString("active_historical_scheme", activeHistoricalSchemeId)
             .apply()
     }
-    fun selectTone(context: Context, index: Int) {
-        selectedToneIndex = index.coerceIn(0, 4)
-        pitchSelectionKind = PitchSelectionKind.FIVE_TONE
+
+    private fun persistSelection(context: Context) {
         context.applicationContext.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit()
             .putInt("selected_tone_index", selectedToneIndex)
-            .putString("pitch_selection_kind", pitchSelectionKind.name)
-            .apply()
-    }
-
-    fun selectLyu(context: Context, index: Int) {
-        selectedLyuIndex = index.coerceIn(0, 11)
-        pitchSelectionKind = PitchSelectionKind.TWELVE_LU
-        context.applicationContext.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit()
             .putInt("selected_lyu_index", selectedLyuIndex)
             .putString("pitch_selection_kind", pitchSelectionKind.name)
             .apply()
     }
+    fun selectTone(context: Context, index: Int) {
+        val before = snapshot()
+        selectedToneIndex = index.coerceIn(0, 4)
+        pitchSelectionKind = PitchSelectionKind.FIVE_TONE
+        persistSelection(context)
+        if (before != snapshot()) rememberUndo(before)
+    }
 
-    fun setHistoricalScheme(context: Context, id: String) {
+    fun selectLyu(context: Context, index: Int) {
+        val before = snapshot()
+        selectedLyuIndex = index.coerceIn(0, 11)
+        pitchSelectionKind = PitchSelectionKind.TWELVE_LU
+        persistSelection(context)
+        if (before != snapshot()) rememberUndo(before)
+    }
+
+    fun activateHistoricalScheme(context: Context, id: String) {
         val scheme = HistoricalTuningCatalog.findById(id) ?: return
         if (scheme.implementation != HistoricalImplementation.CALCULATION_CORE) return
         val expectedLaw = when (id) {
@@ -147,10 +170,18 @@ internal object ToneSession {
             "zhu_zaiyu_equal_temperament" -> LawMode.EQUAL
             else -> return
         }
-        if (config.law != expectedLaw) return
+        val before = snapshot()
+        applyConfig(context, ToneConfig(expectedLaw))
+        selectedToneIndex = 0
+        selectedLyuIndex = 0
+        pitchSelectionKind = PitchSelectionKind.FIVE_TONE
         activeHistoricalSchemeId = id
         context.applicationContext.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit()
             .putString("active_historical_scheme", id)
+            .putInt("selected_tone_index", 0)
+            .putInt("selected_lyu_index", 0)
+            .putString("pitch_selection_kind", PitchSelectionKind.FIVE_TONE.name)
             .apply()
+        if (before != snapshot()) rememberUndo(before)
     }
 }
