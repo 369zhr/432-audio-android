@@ -47,7 +47,12 @@ class PlaybackCaptureService : Service() {
         if (captureJob?.isActive == true || projection != null) return START_NOT_STICKY
 
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
-        val data = intent?.getParcelableExtraCompat(EXTRA_RESULT_DATA) as? Intent
+        @Suppress("DEPRECATION")
+        val data = if (Build.VERSION.SDK_INT >= 33) {
+            intent?.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+        } else {
+            intent?.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
+        }
         if (resultCode == 0 || data == null) {
             AudioMonitorState.update(AudioMonitorSnapshot(message = "缺少系统捕获授权"))
             stopSelf(startId)
