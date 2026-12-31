@@ -33,7 +33,7 @@ jobs:
           gradle.write_text(text)
           main = Path("source/app/src/main/java/com/example/audi432/MainActivity.kt")
           text = main.read_text()
-          text = text.replace('import kotlinx.coroutines.flow.collectAsState\\n', '')
+          text = '\\n'.join(line for line in text.splitlines() if line.strip() != 'import kotlinx.coroutines.flow.collectAsState') + '\\n'
           main.write_text(text)
           aidl = Path("source/app/src/main/aidl/com/example/audi432/IActivationService.aidl")
           print("AIDL file exists:", aidl.exists())
