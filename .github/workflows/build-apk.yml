@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Keep only the newest source revision building; older queued APK builds are obsolete.
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
