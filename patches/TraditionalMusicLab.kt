@@ -96,7 +96,7 @@ internal fun TraditionalMusicLab() {
     val config = ToneSession.config
     var selectedHistoricalId by rememberSaveable { mutableStateOf<String?>(null) }
     val undo = remember { mutableStateListOf<ToneConfig>() }
-    var view by remember { mutableStateOf("五音") }
+    var view by rememberSaveable { mutableStateOf("五音") }
     var showSave by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
     var profileName by remember { mutableStateOf("") }
