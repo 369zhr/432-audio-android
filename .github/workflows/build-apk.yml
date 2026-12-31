@@ -5,9 +5,6 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/build-apk.yml'
-      - '432-audio-android-k70-cloudbuild-fixed.zip'
 
 permissions:
   contents: read
