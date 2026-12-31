@@ -91,7 +91,7 @@ private fun HomeLanding(
             Text("探索传统音律，理解声音之美", style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        JadeGlassPanel {
+        BronzeLiquidJadePanel {
             Text("从五音开始，认识声音的秩序", style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onPrimaryContainer)
             Text("从宫、商、角、徵、羽，到十二律与旋宫变化。你可以先探索传统律学，再进入实时声音实验。",
@@ -192,34 +192,3 @@ private fun StatusLine(label: String, value: String) {
 }
 
 
-/** Restrained translucent jade surface for key brand moments; text remains high-contrast. */
-@Composable
-private fun JadeGlassPanel(content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(24.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.96f),
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
-                    )
-                )
-            )
-            .border(
-                width = 1.dp,
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.58f),
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
-                    )
-                ),
-                shape = shape
-            )
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        content = content
-    )
-}
