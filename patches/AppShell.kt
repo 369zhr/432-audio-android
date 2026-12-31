@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 @Composable
 internal fun AudioAppShell(activity: MainActivity) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedLab by rememberSaveable { mutableStateOf("实时音频") }
     val labels = listOf("首页", "音律", "实验室", "我的")
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -46,14 +47,15 @@ internal fun AudioAppShell(activity: MainActivity) {
             when (selectedTab) {
                 0 -> HomeLanding(
                     onOpenTone = { selectedTab = 1 },
-                    onOpenLab = { selectedTab = 2 },
+                    onOpenLab = { selectedLab = "实时音频"; selectedTab = 2 },
+                    onOpenBell = { selectedLab = "编钟实验室"; selectedTab = 2 },
                     onOpenMine = { selectedTab = 3 }
                 )
                 1 -> Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) { TraditionalMusicLab() }
-                2 -> AudioLaboratoryHome(activity)
+                2 -> AudioLaboratoryHome(activity, selectedLab)
                 else -> Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -80,9 +82,10 @@ internal fun AudioAppShell(activity: MainActivity) {
 private fun HomeLanding(
     onOpenTone: () -> Unit,
     onOpenLab: () -> Unit,
+    onOpenBell: () -> Unit,
     onOpenMine: () -> Unit
 ) {
-    JadeHomeScreen(onOpenTone, onOpenLab, onOpenMine)
+    JadeHomeScreen(onOpenTone, onOpenLab, onOpenBell, onOpenMine)
 }
 
 @Composable
