@@ -35,7 +35,7 @@ private val JadeLight = Color(0xFF9AD9BD)
 private val JadeGold = Color(0xFFD8C28D)
 
 @Composable
-internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpenMine: () -> Unit) {
+internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpenBell: () -> Unit, onOpenMine: () -> Unit) {
     val themeController = LocalJadeThemeController.current
     val liquid = themeController.mode == JadeThemeMode.LIQUID
     var selectedTone by rememberSaveable { mutableIntStateOf(0) }
@@ -163,7 +163,7 @@ internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpe
             JadeShortcut("▥","实时音频","观测频率与声音",onOpenLab,Modifier.weight(1f),liquid)
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-            JadeShortcut("♟","编钟实验室","体验传统乐器",onOpenLab,Modifier.weight(1f),liquid)
+            JadeShortcut("♟","编钟实验室","敲击并实时观测",onOpenBell,Modifier.weight(1f),liquid)
             JadeShortcut("⬡","激活中心","管理授权与连接",onOpenMine,Modifier.weight(1f),liquid)
         }
         Text(if(liquid) "一曲清音，如玉流转，沁入心脾。" else "温润如玉，清雅有度。",
