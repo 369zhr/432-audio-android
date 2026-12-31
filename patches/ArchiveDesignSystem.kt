@@ -123,7 +123,7 @@ enum class JadeThemeMode { LIQUID, SOLID }
 class JadeThemeController(initial: JadeThemeMode, private val persist: (JadeThemeMode) -> Unit) {
     var mode by mutableStateOf(initial)
         private set
-    fun setMode(value: JadeThemeMode) {
+    fun selectMode(value: JadeThemeMode) {
         mode = value
         persist(value)
     }
