@@ -92,4 +92,44 @@ object ShizukuActivation {
             onResult("断开失败：${t.message ?: t.javaClass.simpleName}")
         }
     }
+    fun inspectAudioFramework(context: Context, onResult: (String) -> Unit) {
+        try {
+            if (!Shizuku.pingBinder()) {
+                onResult("Shizuku 未运行，无法读取系统音频诊断信息。")
+                return
+            }
+            if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                requestPermission()
+                onResult("请先在 Shizuku 中允许本应用，再次读取诊断信息。")
+                return
+            }
+            val args = Shizuku.UserServiceArgs(ComponentName(context, ActivationUserService::class.java))
+                .processNameSuffix("432-audio-diagnostics")
+                .daemon(false)
+                .tag("432-audio-readonly-diagnostics")
+                .version(3)
+            val connection = object : ServiceConnection {
+                override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+                    Thread {
+                        try {
+                            val service = IActivationService.Stub.asInterface(binder)
+                            onResult(service?.runAudioDiagnostics() ?: "诊断服务 Binder 无效")
+                        } catch (t: Throwable) {
+                            onResult("读取失败：${t.message ?: t.javaClass.simpleName}")
+                        } finally {
+                            try { Shizuku.unbindUserService(args, this, true) } catch (_: Throwable) { }
+                        }
+                    }.start()
+                }
+                override fun onServiceDisconnected(name: ComponentName?) {
+                    onResult("系统音频诊断服务已断开")
+                }
+            }
+            Shizuku.bindUserService(args, connection)
+            onResult("正在读取系统音频链路……")
+        } catch (t: Throwable) {
+            onResult("诊断启动失败：${t.message ?: t.javaClass.simpleName}")
+        }
+    }
+
 }
