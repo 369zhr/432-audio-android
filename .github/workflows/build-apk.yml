@@ -23,6 +23,25 @@ jobs:
           unzip -q 432-audio-android-k70-cloudbuild-fixed.zip -d source
           test -f source/app/build.gradle.kts
 
+      - name: Apply Kotlin and AIDL build fixes
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle = Path("source/app/build.gradle.kts")
+          text = gradle.read_text()
+          text = text.replace('buildFeatures { compose = true }', 'buildFeatures { compose = true; aidl = true }')
+          gradle.write_text(text)
+          main = Path("source/app/src/main/java/com/example/audi432/MainActivity.kt")
+          text = main.read_text()
+          text = text.replace('import kotlinx.coroutines.flow.collectAsState\\n', '')
+          main.write_text(text)
+          aidl = Path("source/app/src/main/aidl/com/example/audi432/IActivationService.aidl")
+          print("AIDL file exists:", aidl.exists())
+          if aidl.exists():
+              print(aidl.read_text())
+          print("Enabled AIDL generation and removed invalid collectAsState import.")
+          PY
+
       - name: Inspect source files for compiler repair
         run: |
           echo "=== Kotlin files ==="
