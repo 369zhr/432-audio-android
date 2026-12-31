@@ -61,6 +61,7 @@ jobs:
           cp patches/TraditionalToneEngineTest.kt source/app/src/test/java/com/example/audi432/TraditionalToneEngineTest.kt
           cp patches/WirelessDebuggingGuide.kt source/app/src/main/java/com/example/audi432/WirelessDebuggingGuide.kt
           cp patches/ShizukuActivation.kt source/app/src/main/java/com/example/audi432/ShizukuActivation.kt
+          cp patches/ArchiveDesignSystem.kt source/app/src/main/java/com/example/audi432/ArchiveDesignSystem.kt
           python3 - <<'PY'
           from pathlib import Path
           main = Path("source/app/src/main/java/com/example/audi432/MainActivity.kt")
@@ -70,6 +71,7 @@ jobs:
           if old not in text:
               raise SystemExit("Could not find the expected home-screen insertion point; refusing to alter unknown UI.")
           text = text.replace(old, new, 1)
+          text = text.replace("            MaterialTheme {", "            ArchiveTheme {", 1)
           if "WirelessDebuggingGuide()" not in text:
               text = text.replace("TraditionalMusicLab()", "TraditionalMusicLab()\n\n        WirelessDebuggingGuide()", 1)
           target = text.find('Text("目标基准频率"')
