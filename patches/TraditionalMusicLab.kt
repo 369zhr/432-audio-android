@@ -31,62 +31,18 @@ private data class ToneProfile(
     val config: ToneConfig
 )
 
-/** Twelve-tone calculations. The 256 Hz Huangzhong value is an adjustable experiment anchor,
- * not a claim that historical Huangzhong had one universally agreed absolute frequency. */
+/** Compatibility facade. All calculations live in TuningEngine. */
 internal object TraditionalToneEngine {
-    val l吕Names = listOf("黄钟", "大吕", "太簇", "夹钟", "姑洗", "仲吕", "蕤宾", "林钟", "夷则", "南吕", "无射", "应钟")
-    private val pentatonicRatios = listOf(1.0, 9.0 / 8.0, 81.0 / 64.0, 3.0 / 2.0, 27.0 / 16.0)
-    private val generationRatios = listOf(1.0, 3.0 / 2.0, 9.0 / 8.0, 27.0 / 16.0, 81.0 / 64.0)
-    private val generationNames = listOf("黄钟", "林钟", "太簇", "南吕", "姑洗", "应钟", "蕤宾", "大吕", "夷则", "夹钟", "无射", "仲吕")
-
-    fun ratios(law: String): List<Double> {
-        if (law == "十二平均律") return (0..11).map { 2.0.pow(it / 12.0) }
-        fun octave(input: Double): Double {
-            var value = input
-            while (value >= 2.0) value /= 2.0
-            while (value < 1.0) value *= 2.0
-            return value
-        }
-        val generated = generationNames.mapIndexed { index, name ->
-            name to octave(1.5.pow(index.toDouble()))
-        }.toMap()
-        return l吕Names.map { generated[it] ?: 1.0 }
-    }
-
+    val l吕Names: List<String> get() = TuningEngine.luNames
+    private fun mode(law: String) = if (law == "十二平均律") LawMode.EQUAL else LawMode.SANFEN
+    fun ratios(law: String): List<Double> = TuningEngine.ratios(mode(law))
     fun frequency(law: String, huangzhongHz: Double, lüIndex: Int): Double =
         huangzhongHz * ratios(law)[lüIndex.coerceIn(0, 11)]
-
-    private fun octaveRatio(input: Double): Double {
-        var value = input
-        while (value >= 2.0) value /= 2.0
-        while (value < 1.0) value *= 2.0
-        return value
-    }
-
-    fun nearestLueName(ratio: Double, law: String): String {
-        val values = ratios(law)
-        val index = values.indices.minByOrNull {
-            kotlin.math.abs(1200.0 * ln(octaveRatio(ratio) / values[it]) / ln(2.0))
-        } ?: 0
-        return l吕Names[index]
-    }
-
-    fun pentatonic(law: String, huangzhongHz: Double, gongIndex: Int): List<Pair<String, Double>> {
-        val base = ratios(law)[gongIndex.coerceIn(0, 11)]
-        val names = listOf("宫", "商", "角", "徵", "羽")
-        return names.mapIndexed { i, name ->
-            val interval = if (law == "十二平均律") 2.0.pow(listOf(0, 2, 4, 7, 9)[i] / 12.0) else pentatonicRatios[i]
-            val absolute = octaveRatio(base * interval)
-            name to (huangzhongHz * absolute)
-        }
-    }
-
-    fun generationOrder(law: String, huangzhongHz: Double, gongIndex: Int): List<Pair<String, Double>> {
-        val base = ratios(law)[gongIndex.coerceIn(0, 11)]
-        val names = listOf("宫", "徵", "商", "羽", "角")
-        val intervals = if (law == "十二平均律") listOf(0, 7, 2, 9, 4).map { 2.0.pow(it / 12.0) } else generationRatios
-        return names.mapIndexed { i, name -> name to (huangzhongHz * octaveRatio(base * intervals[i])) }
-    }
+    fun nearestLueName(ratio: Double, law: String): String = TuningEngine.nearestLuName(ratio, mode(law))
+    fun pentatonic(law: String, huangzhongHz: Double, gongIndex: Int): List<Pair<String, Double>> =
+        TuningEngine.pentatonic(ToneConfig(mode(law), huangzhongHz.toFloat(), gongIndex)).map { it.name to it.frequencyHz }
+    fun generationOrder(law: String, huangzhongHz: Double, gongIndex: Int): List<Pair<String, Double>> =
+        TuningEngine.generationOrder(ToneConfig(mode(law), huangzhongHz.toFloat(), gongIndex)).map { it.name to it.frequencyHz }
 }
 
 @Composable
