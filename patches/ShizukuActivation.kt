@@ -31,6 +31,11 @@ object ShizukuActivation {
         }
     }
 
+    /** Deliver UI-facing diagnostics on the main thread, including Binder worker callbacks. */
+    private fun deliver(onResult: (String) -> Unit, message: String) {
+        mainHandler.post { onResult(message) }
+    }
+
     fun isServiceRunning(): Boolean = try { Shizuku.pingBinder() } catch (_: Throwable) { false }
 
     fun hasAppPermission(): Boolean = try {
@@ -138,16 +143,16 @@ object ShizukuActivation {
                     Thread {
                         try {
                             val service = IActivationService.Stub.asInterface(binder)
-                            onResult(service?.runAudioDiagnostics() ?: "诊断服务 Binder 无效")
+                            deliver(onResult, service?.runAudioDiagnostics() ?: "诊断服务 Binder 无效")
                         } catch (t: Throwable) {
-                            onResult("读取失败：${t.message ?: t.javaClass.simpleName}")
+                            deliver(onResult, "读取失败：${t.message ?: t.javaClass.simpleName}")
                         } finally {
                             try { Shizuku.unbindUserService(args, this, true) } catch (_: Throwable) { }
                         }
                     }.start()
                 }
                 override fun onServiceDisconnected(name: ComponentName?) {
-                    onResult("系统音频诊断服务已断开")
+                    deliver(onResult, "系统音频诊断服务已断开")
                 }
             }
             Shizuku.bindUserService(args, connection)
