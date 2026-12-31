@@ -26,16 +26,6 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private enum class LawMode(val title: String) {
-    SANFEN("三分损益律"), EQUAL("十二平均律")
-}
-
-private data class ToneConfig(
-    val law: LawMode = LawMode.SANFEN,
-    val huangzhongHz: Float = 256f,
-    val gongIndex: Int = 0
-)
-
 private data class ToneProfile(
     val name: String,
     val config: ToneConfig
@@ -102,7 +92,8 @@ internal object TraditionalToneEngine {
 @Composable
 internal fun TraditionalMusicLab() {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var config by remember { mutableStateOf(loadActiveToneConfig(context)) }
+    ToneSession.initialize(context)
+    val config = ToneSession.config
     var selectedHistoricalId by rememberSaveable { mutableStateOf<String?>(null) }
     val undo = remember { mutableStateListOf<ToneConfig>() }
     var view by remember { mutableStateOf("五音") }
@@ -111,7 +102,6 @@ internal fun TraditionalMusicLab() {
     var profileName by remember { mutableStateOf("") }
     var editingProfileIndex by remember { mutableIntStateOf(-1) }
     val profiles = remember { mutableStateListOf<ToneProfile>().apply { addAll(loadToneProfiles(context)) } }
-    LaunchedEffect(config) { saveActiveToneConfig(context, config) }
     BackHandler(enabled = selectedHistoricalId != null) { selectedHistoricalId = null }
     val lawName = config.law.title
     val lüRatios = remember(config.law) { TraditionalToneEngine.ratios(lawName) }
@@ -119,7 +109,7 @@ internal fun TraditionalMusicLab() {
     fun change(next: ToneConfig) {
         undo.add(config)
         if (undo.size > 30) undo.removeAt(0)
-        config = next
+        ToneSession.updateConfig(context, next)
     }
 
     Card {
@@ -242,20 +232,74 @@ internal fun TraditionalMusicLab() {
                     detail.caveats.forEach { Text("研究边界：$it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     Text("当前工作参数", style = MaterialTheme.typography.titleMedium)
                     Text("计算律制：${config.law.title} · 黄钟基准：%.2f Hz · 宫位：${TraditionalToneEngine.l吕Names[config.gongIndex]}".format(config.huangzhongHz))
+                    Text("方案信息", style = MaterialTheme.typography.titleMedium)
+                    Text("方案类别：${when (detail.category) {
+                        HistoricalSchemeCategory.FOUNDATIONAL_METHOD -> "基础生律方法"
+                        HistoricalSchemeCategory.HISTORICAL_THEORY -> "历史律学理论"
+                        HistoricalSchemeCategory.COURT_PRACTICE -> "宫廷制度与调律实践"
+                        HistoricalSchemeCategory.MATHEMATICAL_TEMPERAMENT -> "数学律制"
+                        HistoricalSchemeCategory.ARCHAEOLOGICAL_RECONSTRUCTION -> "考古复原研究"
+                    }}")
+                    Text("历史地位：${when (detail.recognition) {
+                        HistoricalRecognition.FOUNDATIONAL -> "基础性 · 传统律学重要入口"
+                        HistoricalRecognition.MAJOR -> "重要历史方案"
+                        HistoricalRecognition.SPECIALIST -> "专业研究方案"
+                        HistoricalRecognition.DEBATED -> "存在不同研究解释"
+                        HistoricalRecognition.NEEDS_REVIEW -> "资料仍待复核"
+                    }}")
+                    Text("证据类型：${detail.evidenceTypes.joinToString("、") {
+                        when (it) {
+                            HistoricalEvidenceType.TRANSMITTED_TEXT -> "传世文献"
+                            HistoricalEvidenceType.ARCHAEOLOGICAL_OBJECT -> "考古实物"
+                            HistoricalEvidenceType.HISTORICAL_MEASUREMENT -> "历史测量"
+                            HistoricalEvidenceType.MODERN_RESEARCH -> "现代研究"
+                        }
+                    }}")
+                    Text("绝对音高规则：${when (detail.pitchPolicy) {
+                        AbsolutePitchPolicy.RELATIVE_RATIOS_ONLY -> "仅依据相对律数，不指定绝对 Hz"
+                        AbsolutePitchPolicy.HISTORICAL_MEASUREMENTS_REQUIRED -> "须引用历史测量或实物测音"
+                        AbsolutePitchPolicy.USER_REFERENCE_REQUIRED -> "由用户指定现代实验基准"
+                    }}")
+                    Text("史料线索", style = MaterialTheme.typography.titleSmall)
+                    detail.sourceNotes.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                    if (isExecutable) {
+                        val detailTones = TraditionalToneEngine.pentatonic(
+                            config.law.title, config.huangzhongHz.toDouble(), config.gongIndex
+                        )
+                        Text("当前可计算结果", style = MaterialTheme.typography.titleMedium)
+                        Text("以下是所选计算核心在当前实验锚点下的推算值，不是古代实物的历史实测音高。", style = MaterialTheme.typography.bodySmall)
+                        detailTones.forEach { (toneName, hz) ->
+                            val ratio = hz / config.huangzhongHz
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("$toneName · ${TraditionalToneEngine.nearestLueName(ratio, config.law.title)}")
+                                Text("%.3f Hz".format(hz), fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        Text("十二律频率", style = MaterialTheme.typography.titleSmall)
+                        TraditionalToneEngine.l吕Names.forEachIndexed { index, lawName ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(lawName)
+                                Text("%.3f Hz".format(TraditionalToneEngine.frequency(
+                                    config.law.title, config.huangzhongHz.toDouble(), index
+                                )))
+                            }
+                        }
+                    } else {
+                        Text("尚缺少的关键数据", style = MaterialTheme.typography.titleMedium)
+                        Text("该档案目前不生成伪造频率。需要先核验原始文献版本、完整律数/计算规则，或可追溯的实物测音数据，再建立独立计算核心。", style = MaterialTheme.typography.bodySmall)
+                    }
                     OutlinedButton(onClick = { selectedHistoricalId = null }) { Text("返回方案选择") }
                 } else {
                     Text("历史律制", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                     Text("选择一套历史方案，进入独立工作页。已接入计算的方案会立即参与五音与十二律计算；研究档案会保留其研究状态，不虚构尚未复原的算法。",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     rankedSchemes.forEachIndexed { index, scheme ->
-                        val active = context.getSharedPreferences("tone_lab", Context.MODE_PRIVATE)
-                            .getString("active_historical_scheme", HistoricalTuningCatalog.DEFAULT_SCHEME_ID) == scheme.id
+                        val active = ToneSession.activeHistoricalSchemeId == scheme.id
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
                                 selectedHistoricalId = scheme.id
-                                context.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit()
-                                    .putString("active_historical_scheme", scheme.id).apply()
+                                ToneSession.setHistoricalScheme(context, scheme.id)
                                 when (scheme.id) {
                                     HistoricalTuningCatalog.DEFAULT_SCHEME_ID -> change(ToneConfig(LawMode.SANFEN))
                                     "zhu_zaiyu_equal_temperament" -> change(ToneConfig(LawMode.EQUAL))
@@ -321,7 +365,7 @@ internal fun TraditionalMusicLab() {
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { showHelp = true }) { Text("使用说明") }
-                OutlinedButton(onClick = { if (undo.isNotEmpty()) config = undo.removeAt(undo.lastIndex) }, enabled = undo.isNotEmpty()) {
+                OutlinedButton(onClick = { if (undo.isNotEmpty()) ToneSession.updateConfig(context, undo.removeAt(undo.lastIndex)) }, enabled = undo.isNotEmpty()) {
                     Text("恢复上一步")
                 }
                 OutlinedButton(onClick = { editingProfileIndex = -1; profileName = ""; showSave = true }) { Text("保存个性方案") }
