@@ -80,9 +80,27 @@ jobs:
         with:
           gradle-version: '8.13'
 
-      - name: Build APK
+      - name: Inspect audio DSP and frequency detector
+        run: |
+          echo "=== SoundTouch CMake configuration ==="
+          find source/app/src/main -name CMakeLists.txt -print -exec sed -n '1,220p' {} \\\;
+          echo "=== Frequency detector references ==="
+          grep -RniE 'frequency|zero.cross|fft|pitch|SoundTouch|FetchContent|ExternalProject' source/app/src/main/java source/app/src/main/cpp 2>/dev/null | head -240 || true
+
+      - name: Build APK (retry transient dependency downloads)
         working-directory: source
-        run: gradle --no-daemon :app:assembleDebug
+        run: |
+          for attempt in 1 2 3; do
+            echo "Build attempt $attempt/3"
+            if gradle --no-daemon :app:assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Build failed; waiting before retry in case the audio library download timed out."
+              sleep 20
+            fi
+          done
+          exit 1
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
