@@ -24,9 +24,9 @@ internal fun BellLaboratoryScreen() {
     var section by remember { mutableStateOf("编钟演奏") }
     var selected by remember { mutableIntStateOf(0) }
     val bells = listOf(
-        BellResearchEntry("曾侯乙编钟 · 甬钟", "待核对实物编号", "不同钟体的尺寸、形制与音高需要逐件对应，不能用示意数据替代实测。"),
-        BellResearchEntry("曾侯乙编钟 · 镈钟", "待核对实物编号", "保留独立档案，音高与音色数据以可靠采录和研究资料为准。"),
-        BellResearchEntry("曾侯乙编钟 · 其他钟体", "待建立逐钟目录", "逐件登记正鼓音、侧鼓音、测量条件及来源。")
+        BellResearchEntry("可演奏钟体 · 目录占位 01", "64 口可演奏钟体之一 · 实物编号待核验", "当前为界面目录占位，不代表已完成馆藏编号、层位或钟体形制映射。"),
+        BellResearchEntry("可演奏钟体 · 目录占位 02", "64 口可演奏钟体之一 · 实物编号待核验", "逐件建立钟体尺寸、铭文、形制、正鼓音与侧鼓音记录。"),
+        BellResearchEntry("可演奏钟体 · 目录占位 03", "64 口可演奏钟体之一 · 实物编号待核验", "音高、音色和频谱数据必须关联真实采录样本及来源。")
     )
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -44,6 +44,7 @@ internal fun BellLaboratoryScreen() {
         when (section) {
             "编钟演奏" -> {
                 Text("选择钟体", style = MaterialTheme.typography.titleLarge)
+                Text("公开资料记载的数字化采录覆盖 64 口可演奏钟体，正鼓音与侧鼓音共整理 613 条有效单音。下方仅为目录占位，尚未映射具体馆藏编号。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 bells.forEachIndexed { index, bell ->
                     Card(
                         Modifier.fillMaxWidth().clickable { selected = index },
@@ -63,7 +64,7 @@ internal fun BellLaboratoryScreen() {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text("音源状态", style = MaterialTheme.typography.titleMedium)
-                        Text("真实录音音源尚未完成授权与逐钟映射，当前不播放合成替代音。")
+                        Text("已有公开项目资料证明相关复制件音源曾被系统采录；但本项目尚未取得可再分发的原始音频文件及授权，也未完成逐钟映射，因此当前不播放合成替代音。")
                         Text("演奏功能将在音源来源、授权范围、钟体编号和正侧鼓音映射核实后开放。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -73,7 +74,7 @@ internal fun BellLaboratoryScreen() {
             }
             "双音研究" -> {
                 Text("一钟双音：正鼓音与侧鼓音", style = MaterialTheme.typography.titleLarge)
-                Text("曾侯乙编钟部分钟体可在不同敲击部位呈现不同音高。两种发音需要分别采录、测量和标注，不能将最高频谱峰直接当作基频。")
+                Text("曾侯乙编钟部分钟体可在不同敲击部位呈现不同音高。公开采录资料涵盖正鼓音与侧鼓音；两种发音需要分别采录、测量和标注，不能将最高频谱峰直接当作基频。")
                 listOf(
                     "正鼓音" to "记录敲击区域、稳定音高、衰减与泛音结构。",
                     "侧鼓音" to "独立记录另一敲击区域的音高与频谱，不从正鼓音推算。",
