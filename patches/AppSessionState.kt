@@ -38,32 +38,32 @@ internal object ToneSession {
     fun initialize(context: Context) {
         if (initialized) return
         val prefs = context.applicationContext.getSharedPreferences("tone_lab", Context.MODE_PRIVATE)
-        config = ToneConfig(
-            law = runCatching { LawMode.valueOf(prefs.getString("active_law", "SANFEN") ?: "SANFEN") }
-                .getOrDefault(LawMode.SANFEN),
-            huangzhongHz = prefs.getFloat("active_huangzhong_hz", 256f).coerceIn(220f, 440f),
-            gongIndex = prefs.getInt("active_gong_index", 0).coerceIn(0, 11)
-        )
+        val law = runCatching { LawMode.valueOf(prefs.getString("active_law", "SANFEN") ?: "SANFEN") }.getOrDefault(LawMode.SANFEN)
+        val rawHz = prefs.getFloat("active_huangzhong_hz", 256f)
+        val hz = if (rawHz.isFinite()) rawHz.coerceIn(220f, 440f) else 256f
+        val gong = prefs.getInt("active_gong_index", 0).coerceIn(0, 11)
+        config = ToneConfig(law, hz, gong)
         selectedToneIndex = prefs.getInt("selected_tone_index", 0).coerceIn(0, 4)
         selectedLyuIndex = prefs.getInt("selected_lyu_index", 0).coerceIn(0, 11)
         pitchSelectionKind = runCatching {
             PitchSelectionKind.valueOf(prefs.getString("pitch_selection_kind", "FIVE_TONE") ?: "FIVE_TONE")
         }.getOrDefault(PitchSelectionKind.FIVE_TONE)
-        activeHistoricalSchemeId = prefs.getString(
-            "active_historical_scheme", HistoricalTuningCatalog.DEFAULT_SCHEME_ID
-        ) ?: HistoricalTuningCatalog.DEFAULT_SCHEME_ID
+        activeHistoricalSchemeId = if (law == LawMode.SANFEN) HistoricalTuningCatalog.DEFAULT_SCHEME_ID else "zhu_zaiyu_equal_temperament"
         initialized = true
     }
 
     fun updateConfig(context: Context, next: ToneConfig) {
-        config = next
+        val safeHz = if (next.huangzhongHz.isFinite()) next.huangzhongHz.coerceIn(220f, 440f) else 256f
+        val safe = next.copy(huangzhongHz = safeHz, gongIndex = next.gongIndex.coerceIn(0, 11))
+        config = safe
+        activeHistoricalSchemeId = if (safe.law == LawMode.SANFEN) HistoricalTuningCatalog.DEFAULT_SCHEME_ID else "zhu_zaiyu_equal_temperament"
         context.applicationContext.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit()
-            .putString("active_law", next.law.name)
-            .putFloat("active_huangzhong_hz", next.huangzhongHz)
-            .putInt("active_gong_index", next.gongIndex)
+            .putString("active_law", safe.law.name)
+            .putFloat("active_huangzhong_hz", safe.huangzhongHz)
+            .putInt("active_gong_index", safe.gongIndex)
+            .putString("active_historical_scheme", activeHistoricalSchemeId)
             .apply()
     }
-
     fun selectTone(context: Context, index: Int) {
         selectedToneIndex = index.coerceIn(0, 4)
         pitchSelectionKind = PitchSelectionKind.FIVE_TONE
@@ -83,6 +83,10 @@ internal object ToneSession {
     }
 
     fun setHistoricalScheme(context: Context, id: String) {
+        val scheme = HistoricalTuningCatalog.findById(id) ?: return
+        if (scheme.implementation != HistoricalImplementation.CALCULATION_CORE) return
+        val expectedLaw = if (id == "zhu_zaiyu_equal_temperament") LawMode.EQUAL else LawMode.SANFEN
+        if (config.law != expectedLaw) return
         activeHistoricalSchemeId = id
         context.applicationContext.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit()
             .putString("active_historical_scheme", id)
