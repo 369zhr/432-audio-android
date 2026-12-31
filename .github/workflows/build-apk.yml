@@ -60,6 +60,7 @@ jobs:
           cp patches/TraditionalMusicLab.kt source/app/src/main/java/com/example/audi432/TraditionalMusicLab.kt
           cp patches/HistoricalTuningCatalog.kt source/app/src/main/java/com/example/audi432/HistoricalTuningCatalog.kt
           cp patches/AppShell.kt source/app/src/main/java/com/example/audi432/AppShell.kt
+          cp patches/JadeHome.kt source/app/src/main/java/com/example/audi432/JadeHome.kt
           cp patches/TraditionalToneEngineTest.kt source/app/src/test/java/com/example/audi432/TraditionalToneEngineTest.kt
           cp patches/WirelessDebuggingGuide.kt source/app/src/main/java/com/example/audi432/WirelessDebuggingGuide.kt
           cp patches/ShizukuActivation.kt source/app/src/main/java/com/example/audi432/ShizukuActivation.kt
