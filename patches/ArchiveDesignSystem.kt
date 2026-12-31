@@ -1,55 +1,59 @@
 package com.example.audi432
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.matchParentSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val JadeDeep = Color(0xFF103A3B)
-private val JadeCore = Color(0xFF176B67)
-private val JadeGlow = Color(0xFF62C9B6)
-private val JadeMist = Color(0xFFD0EBE4)
-private val BronzeAccent = Color(0xFFC5A66A)
+/**
+ * Brand materials are intentionally separate:
+ * Verdigris Liquid Jade is the signature stone-like material.
+ * Cyan Liquid Glass is a cooler, lighter supporting material.
+ */
+object BrandMaterials {
+    // Verdigris Liquid Jade — deep, saturated, flowing.
+    val JadeShadow = Color(0xFF092522)
+    val JadeDeep = Color(0xFF123D35)
+    val JadeCore = Color(0xFF205D4E)
+    val JadeFlow = Color(0xFF39816A)
+    val JadeTranslucence = Color(0xFF83B99A)
+    val BronzeInclusion = Color(0xFFA58B5C)
+
+    // Cyan Liquid Glass — separate cool-glass identity.
+    val CyanDeep = Color(0xFF164653)
+    val CyanCore = Color(0xFF48C5CC)
+    val CyanLight = Color(0xFFD8F5F2)
+}
+
 private val Paper = Color(0xFFF3F0E7)
 private val PaperSurface = Color(0xFFFFFCF5)
-private val Vermilion = Color(0xFF9A5145)
 private val Ink = Color(0xFF252B27)
 private val MutedInk = Color(0xFF656B63)
+private val Vermilion = Color(0xFF9A5145)
 private val SuccessGreen = Color(0xFF567A61)
 
-// Brand material A: verdigris bronze fused into translucent jade.
-// This is a stone-like, deep material; it is deliberately not cyan glass.
-private val BronzeJadeShadow = Color(0xFF092C2B)
-private val BronzeJadeDeep = Color(0xFF124744)
-private val BronzeJadeCore = Color(0xFF28675A)
-private val BronzeJadeLight = Color(0xFF83A995)
-private val BronzeJadeVein = Color(0xFFB39A68)
-
-// Brand material B: cool cyan liquid glass, kept separate from the jade identity.
-private val CyanGlassDeep = Color(0xFF164C59)
-private val CyanGlassCore = Color(0xFF55B7C2)
-private val CyanGlassLight = Color(0xFFD8F5F2)
-
 private val ArchiveLightColors = lightColorScheme(
-    primary = JadeCore,
+    primary = BrandMaterials.JadeDeep,
     onPrimary = Color.White,
-    primaryContainer = JadeMist,
-    onPrimaryContainer = Color(0xFF103A3B),
-    secondary = BronzeAccent,
+    primaryContainer = Color(0xFFDCE9DF),
+    onPrimaryContainer = Color(0xFF102F2A),
+    secondary = BrandMaterials.BronzeInclusion,
     onSecondary = Color(0xFF292216),
     secondaryContainer = Color(0xFFE9DFC9),
     onSecondaryContainer = Ink,
@@ -66,23 +70,23 @@ private val ArchiveLightColors = lightColorScheme(
 )
 
 private val ArchiveDarkColors = darkColorScheme(
-    primary = JadeGlow,
-    onPrimary = Color(0xFF062C2A),
-    primaryContainer = Color(0xFF174B48),
-    onPrimaryContainer = Color(0xFFD0F1E8),
-    secondary = Color(0xFFD8BC89),
+    primary = BrandMaterials.JadeTranslucence,
+    onPrimary = Color(0xFF092522),
+    primaryContainer = BrandMaterials.JadeDeep,
+    onPrimaryContainer = Color(0xFFE0F1E7),
+    secondary = Color(0xFFC9B17D),
     onSecondary = Color(0xFF302617),
     secondaryContainer = Color(0xFF51452F),
     onSecondaryContainer = Color(0xFFF0E4CC),
     tertiary = Color(0xFFE2A095),
     onTertiary = Color(0xFF3B211D),
-    background = Color(0xFF0B2021),
-    onBackground = Color(0xFFE4F0E9),
-    surface = Color(0xFF132D2D),
-    onSurface = Color(0xFFE4F0E9),
-    surfaceVariant = Color(0xFF204342),
-    onSurfaceVariant = Color(0xFFB5CEC5),
-    outline = Color(0xFF42615B),
+    background = Color(0xFF071B19),
+    onBackground = Color(0xFFE5EEE8),
+    surface = Color(0xFF102823),
+    onSurface = Color(0xFFE5EEE8),
+    surfaceVariant = Color(0xFF193A32),
+    onSurfaceVariant = Color(0xFFB7C9BF),
+    outline = Color(0xFF3C6255),
     error = Color(0xFFE2A095)
 )
 
@@ -94,10 +98,6 @@ private val ArchiveShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp)
 )
 
-/**
- * Shared Oriental Liquid Jade visual language for the Zhonghua Music Lab product direction.
- * The palette is centralized here so screens do not define unrelated colors.
- */
 @Composable
 fun ArchiveTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -110,18 +110,16 @@ fun ArchiveTheme(
     )
 }
 
-/** A compact semantic status palette for future state components. */
 object ArchiveStatusColors {
     val Success = SuccessGreen
     val Warning = Color(0xFFA97836)
     val Error = Vermilion
-    val Bronze = BronzeAccent
+    val Bronze = BrandMaterials.BronzeInclusion
 }
 
-
 /**
- * Signature brand surface: verdigris bronze is embedded in translucent jade.
- * Use for the brand hero and key music-theory moments, not every card.
+ * Signature surface: bronze-green pigment appears embedded inside deep translucent jade.
+ * Layered gradients create depth and soft internal light without expensive blur effects.
  */
 @Composable
 fun BronzeLiquidJadePanel(
@@ -129,59 +127,102 @@ fun BronzeLiquidJadePanel(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(26.dp)
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
+            .clip(shape)
             .background(
                 Brush.linearGradient(
-                    colors = listOf(BronzeJadeDeep, BronzeJadeCore, BronzeJadeShadow)
-                ),
-                shape
+                    colors = listOf(
+                        BrandMaterials.JadeDeep,
+                        BrandMaterials.JadeCore,
+                        BrandMaterials.JadeShadow,
+                        BrandMaterials.JadeDeep
+                    )
+                )
             )
             .border(
                 width = 1.dp,
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        BronzeJadeLight.copy(alpha = 0.78f),
-                        BronzeJadeVein.copy(alpha = 0.62f),
-                        BronzeJadeCore.copy(alpha = 0.30f)
+                        BrandMaterials.JadeTranslucence.copy(alpha = 0.62f),
+                        BrandMaterials.BronzeInclusion.copy(alpha = 0.48f),
+                        BrandMaterials.JadeFlow.copy(alpha = 0.30f),
+                        BrandMaterials.JadeShadow.copy(alpha = 0.72f)
                     )
                 ),
                 shape = shape
             )
-            .padding(20.dp),
-        content = content
-    )
+    ) {
+        // Soft internal glow: a jade-like depth cue, not a cyan glass shine.
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            BrandMaterials.JadeTranslucence.copy(alpha = 0.20f),
+                            BrandMaterials.JadeFlow.copy(alpha = 0.08f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.055f),
+                            Color.Transparent,
+                            BrandMaterials.BronzeInclusion.copy(alpha = 0.045f)
+                        )
+                    )
+                )
+        )
+        Column(
+            Modifier.fillMaxWidth().padding(20.dp),
+            content = content
+        )
+    }
 }
 
-/** Secondary material: cool cyan liquid glass, never used as a substitute for jade. */
+/** Supporting cyan glass: brighter, cooler and optically lighter than the jade material. */
 @Composable
 fun CyanLiquidGlassPanel(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(24.dp)
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
+            .clip(shape)
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        CyanGlassLight.copy(alpha = 0.94f),
-                        CyanGlassCore.copy(alpha = 0.42f),
-                        CyanGlassDeep.copy(alpha = 0.20f)
+                        BrandMaterials.CyanLight.copy(alpha = 0.92f),
+                        BrandMaterials.CyanCore.copy(alpha = 0.38f),
+                        BrandMaterials.CyanDeep.copy(alpha = 0.24f)
                     )
-                ),
-                shape
+                )
             )
             .border(
                 width = 1.dp,
                 brush = Brush.linearGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.88f), CyanGlassCore.copy(alpha = 0.42f))
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.82f),
+                        BrandMaterials.CyanCore.copy(alpha = 0.42f),
+                        BrandMaterials.CyanDeep.copy(alpha = 0.24f)
+                    )
                 ),
                 shape = shape
             )
-            .padding(18.dp),
-        content = content
-    )
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(18.dp),
+            content = content
+        )
+    }
 }
