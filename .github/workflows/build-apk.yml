@@ -209,6 +209,15 @@ jobs:
           echo "=== Frequency detector references ==="
           grep -RniE 'frequency|zero.cross|fft|pitch|SoundTouch|FetchContent|ExternalProject' source/app/src/main/java source/app/src/main/cpp 2>/dev/null | head -240 || true
 
+      - name: Audit playback capture and DSP implementation
+        run: |
+          for file in PlaybackCaptureService.kt AudioDemoPlayer.kt AudioFilePlayer.kt AudioMonitorState.kt FrequencyAnalyzer.kt SoundTouchEngine.kt; do
+            echo "=== $file ==="
+            sed -n "1,260p" "source/app/src/main/java/com/example/audi432/$file" || true
+          done
+          echo "=== Audio capture and routing API references ==="
+          grep -RniE "AudioRecord|AudioPlaybackCapture|MediaProjection|AudioTrack|AudioManager|setPreferredDevice|setVolume|mute|routing|capturePolicy" source/app/src/main/java source/app/src/main/AndroidManifest.xml || true
+
       - name: Run tuning engine unit tests
         working-directory: source
         run: gradle --no-daemon :app:testDebugUnitTest
