@@ -83,7 +83,10 @@ jobs:
       - name: Inspect audio DSP and frequency detector
         run: |
           echo "=== SoundTouch CMake configuration ==="
-          find source/app/src/main -name CMakeLists.txt -print -exec sed -n '1,220p' {} \\\;
+          find source/app/src/main -name CMakeLists.txt -print
+          while IFS= read -r file; do echo "=== $file ==="; sed -n '1,220p' "$file"; done < <(find source/app/src/main -name CMakeLists.txt)
+          echo "=== MainActivity UI (lines 90-300) ==="
+          sed -n '90,300p' source/app/src/main/java/com/example/audi432/MainActivity.kt
           echo "=== Frequency detector references ==="
           grep -RniE 'frequency|zero.cross|fft|pitch|SoundTouch|FetchContent|ExternalProject' source/app/src/main/java source/app/src/main/cpp 2>/dev/null | head -240 || true
 
