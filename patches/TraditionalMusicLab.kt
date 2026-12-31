@@ -52,7 +52,7 @@ internal fun TraditionalMusicLab() {
     ToneSession.initialize(context)
     val config = ToneSession.config
     var selectedHistoricalId by rememberSaveable { mutableStateOf<String?>(null) }
-    val undo = remember { mutableStateListOf<ToneConfig>() }
+    val undo = remember { mutableStateListOf<ToneSessionSnapshot>() }
     var view by rememberSaveable { mutableStateOf("五音") }
     var showSave by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
@@ -63,10 +63,29 @@ internal fun TraditionalMusicLab() {
     val lawName = config.law.title
     val lüRatios = remember(config.law) { TraditionalToneEngine.ratios(lawName) }
     val tones = remember(config) { TraditionalToneEngine.pentatonic(lawName, config.huangzhongHz.toDouble(), config.gongIndex) }
-    fun change(next: ToneConfig) {
-        undo.add(config)
+    fun rememberUndo(snapshot: ToneSessionSnapshot) {
+        undo.add(snapshot)
         if (undo.size > 30) undo.removeAt(0)
+    }
+    fun change(next: ToneConfig) {
+        val before = ToneSession.snapshot()
         ToneSession.updateConfig(context, next)
+        if (before != ToneSession.snapshot()) rememberUndo(before)
+    }
+    fun resetLaw(law: LawMode) {
+        val before = ToneSession.snapshot()
+        ToneSession.resetForLaw(context, law)
+        if (before != ToneSession.snapshot()) rememberUndo(before)
+    }
+    fun selectToneWithUndo(index: Int) {
+        val before = ToneSession.snapshot()
+        ToneSession.selectTone(context, index)
+        if (before != ToneSession.snapshot()) rememberUndo(before)
+    }
+    fun selectLyuWithUndo(index: Int) {
+        val before = ToneSession.snapshot()
+        ToneSession.selectLyu(context, index)
+        if (before != ToneSession.snapshot()) rememberUndo(before)
     }
 
     Card {
@@ -91,7 +110,7 @@ internal fun TraditionalMusicLab() {
                     Card(
                         modifier = Modifier.weight(1f),
                         onClick = {
-                            change(ToneConfig(mode))
+                            resetLaw(mode)
                             ToneSession.setHistoricalScheme(
                                 context,
                                 if (mode == LawMode.SANFEN) HistoricalTuningCatalog.DEFAULT_SCHEME_ID
@@ -320,7 +339,7 @@ internal fun TraditionalMusicLab() {
                         val selected = ToneSession.pitchSelectionKind == PitchSelectionKind.TWELVE_LU && ToneSession.selectedLyuIndex == index
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            onClick = { ToneSession.selectLyu(context, index) },
+                            onClick = { selectLyuWithUndo(index) },
                             colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant)
                         ) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -334,14 +353,14 @@ internal fun TraditionalMusicLab() {
                 val shown = if (view == "相生") TraditionalToneEngine.generationOrder(lawName, config.huangzhongHz.toDouble(), config.gongIndex) else tones
                 ToneCircle(view, shown.map { it.first }) { name ->
                     val index = listOf("宫", "商", "角", "徵", "羽").indexOf(name)
-                    if (index >= 0) ToneSession.selectTone(context, index)
+                    if (index >= 0) selectToneWithUndo(index)
                 }
                 shown.forEach { (name, hz) ->
                     val toneIndex = listOf("宫", "商", "角", "徵", "羽").indexOf(name)
                     val selected = ToneSession.pitchSelectionKind == PitchSelectionKind.FIVE_TONE && ToneSession.selectedToneIndex == toneIndex
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        onClick = { if (toneIndex >= 0) ToneSession.selectTone(context, toneIndex) },
+                        onClick = { if (toneIndex >= 0) selectToneWithUndo(toneIndex) },
                         colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant)
                     ) {
                         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -362,7 +381,7 @@ internal fun TraditionalMusicLab() {
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { showHelp = true }) { Text("使用说明") }
-                OutlinedButton(onClick = { if (undo.isNotEmpty()) ToneSession.updateConfig(context, undo.removeAt(undo.lastIndex)) }, enabled = undo.isNotEmpty()) {
+                OutlinedButton(onClick = { if (undo.isNotEmpty()) ToneSession.restore(context, undo.removeAt(undo.lastIndex)) }, enabled = undo.isNotEmpty()) {
                     Text("恢复上一步")
                 }
                 OutlinedButton(onClick = { editingProfileIndex = -1; profileName = ""; showSave = true }) { Text("保存个性方案") }
