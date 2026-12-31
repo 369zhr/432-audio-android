@@ -63,6 +63,7 @@ jobs:
           new = 'Text("中华音律实验室 · 音频处理开发版")\n\n        TraditionalMusicLab()'
           if old not in text:
               raise SystemExit("Could not find the expected home-screen insertion point; refusing to alter unknown UI.")
+          text = text.replace(old, new, 1)
           if "WirelessDebuggingGuide()" not in text:
               text = text.replace("TraditionalMusicLab()", "TraditionalMusicLab()\n\n        WirelessDebuggingGuide()", 1)
           target = text.find('Text("目标基准频率"')
