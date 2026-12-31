@@ -23,6 +23,12 @@ jobs:
           unzip -q 432-audio-android-k70-cloudbuild-fixed.zip -d source
           test -f source/app/build.gradle.kts
 
+      - name: Inspect untouched original home screen before patches
+        run: |
+          echo "=== ORIGINAL MAIN ACTIVITY LABELS ==="
+          grep -nE 'Text\\("|titleLarge|headlineLarge' source/app/src/main/java/com/example/audi432/MainActivity.kt | head -240 || true
+          echo "=== ORIGINAL MAIN ACTIVITY FULL SOURCE ==="
+          sed -n '1,1000p' source/app/src/main/java/com/example/audi432/MainActivity.kt
       - name: Apply Kotlin and AIDL build fixes
         run: |
           python3 - <<'PY'
