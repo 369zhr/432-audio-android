@@ -35,6 +35,12 @@ jobs:
           text = main.read_text()
           text = "\n".join(line for line in text.splitlines() if line.strip() != "import kotlinx.coroutines.flow.collectAsState") + "\n"
           main.write_text(text)
+          shizuku = Path("source/app/src/main/java/com/example/audi432/ShizukuActivation.kt")
+          text = shizuku.read_text()
+          text = text.replace(').daemon(false).tag("432-audio-readonly-diagnostics").version(2)', ').processNameSuffix("432-audio-diagnostics").daemon(false).tag("432-audio-readonly-diagnostics").version(3)')
+          text = text.replace('.daemon(false)\n                .tag("432-audio-activation")\n                .version(1)', '.processNameSuffix("432-audio-activation")\n                .daemon(false)\n                .tag("432-audio-activation")\n                .version(2)')
+          shizuku.write_text(text)
+          print("Added required Shizuku process name suffixes.")
           aidl = Path("source/app/src/main/aidl/com/example/audi432/IActivationService.aidl")
           print("AIDL file exists:", aidl.exists())
           if aidl.exists():
