@@ -82,41 +82,7 @@ private fun HomeLanding(
     onOpenLab: () -> Unit,
     onOpenMine: () -> Unit
 ) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("中华音律实验室", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-            Text("探索传统音律，理解声音之美", style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        BronzeLiquidJadePanel {
-            Text("从五音开始，认识声音的秩序", style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer)
-            Text("从宫、商、角、徵、羽，到十二律与旋宫变化。你可以先探索传统律学，再进入实时声音实验。",
-                color = MaterialTheme.colorScheme.onPrimaryContainer)
-            Button(onClick = onOpenTone) { Text("开始探索音律") }
-        }
-        Card(shape = RoundedCornerShape(20.dp)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("系统音频处理", style = MaterialTheme.typography.titleMedium)
-                    Text("尚未验证", color = MaterialTheme.colorScheme.tertiary,
-                        style = MaterialTheme.typography.labelMedium)
-                }
-                Text("当前版本尚未证明能够对其他应用进行全局实时变调。可先进入实验室检查音频监测，再到激活中心查看授权状态。",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = onOpenLab) { Text("查看声音实验室") }
-            }
-        }
-        Text("探索入口", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        HomeEntryCard("五音十二律", "两种生律体系、旋宫、五音关系图与个性方案", "♫", onOpenTone)
-        HomeEntryCard("声音实验室", "实时频率、频谱与音频监测", "〰", onOpenLab)
-        HomeEntryCard("激活与连接", "Shizuku、无线调试引导和权限状态", "◉", onOpenMine)
-        Text("说明：全局音频处理能力取决于 Android 系统、来源应用的捕获策略和设备权限；连接成功不代表变调已经生效。",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    JadeHomeScreen(onOpenTone, onOpenLab, onOpenMine)
 }
 
 @Composable
