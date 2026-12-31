@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,13 +35,8 @@ private val JadeGold = Color(0xFFD8C28D)
 
 @Composable
 internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpenMine: () -> Unit) {
-    val context = LocalContext.current
-    var liquid by rememberSaveable {
-        mutableStateOf(context.getSharedPreferences("appearance", 0).getBoolean("liquid_jade", true))
-    }
-    LaunchedEffect(liquid) {
-        context.getSharedPreferences("appearance", 0).edit().putBoolean("liquid_jade", liquid).apply()
-    }
+    val themeController = LocalJadeThemeController.current
+    val liquid = themeController.mode == JadeThemeMode.LIQUID
     var selectedTone by rememberSaveable { mutableIntStateOf(0) }
     val names = listOf("宫", "商", "角", "徵", "羽")
     val bg = if (liquid) JadeBg else Color(0xFF183D34)
@@ -67,7 +61,7 @@ internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpe
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(if (liquid) "◈" else "◇", color = textGold, fontSize = 25.sp,
-                    modifier = Modifier.clip(CircleShape).clickable { liquid = !liquid }.padding(horizontal = 10.dp, vertical = 3.dp))
+                    modifier = Modifier.clip(CircleShape).clickable { themeController.setMode(if (liquid) JadeThemeMode.SOLID else JadeThemeMode.LIQUID) }.padding(horizontal = 10.dp, vertical = 3.dp))
                 Text(if (liquid) "玉液流光" else "温玉凝章", color = jadeLight, fontSize = 9.sp)
             }
         }
