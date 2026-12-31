@@ -124,26 +124,14 @@ jobs:
                   i += 1
               raise SystemExit("Unclosed activation Card")
           text = remove_card_containing(text, 'Text("独立激活器"')
-          target = text.find('Text("目标基准频率"')
-          if target >= 0:
-              start = text.rfind("        Card {", 0, target)
-              end = text.find("\n        Card {", target)
-              if start >= 0 and end > start:
-                  text = text[:start] + text[end + 1:]
-          for marker in ['Text("本地 WAV 变调播放"', 'Text("音频引擎"']:
-              section = text.find(marker)
-              if section >= 0:
-                  start = text.rfind("        Card {", 0, section)
-                  end = text.find("\n        Card {", section)
-                  if end < 0:
-                      end = text.find("\n    }\n}", section)
-                  if start >= 0 and end > start:
-                      text = text[:start] + text[end:]
-          scan = text.find('Text("系统输出音效能力扫描"')
-          if scan >= 0:
-              next_section = text.find("OutlinedButton(onClick = {\n                    frameworkReport", scan)
-              if next_section > scan:
-                  text = text[:scan] + text[next_section:]
+          # Remove only the complete, balanced Card blocks explicitly retired from the product.
+          # The brace-aware helper avoids deleting unrelated content between adjacent cards.
+          for marker in [
+              'Text("目标基准频率"',
+              'Text("本地 WAV 变调播放"',
+              'Text("音频引擎"'
+          ]:
+              text = remove_card_containing(text, marker)
           text = text.replace('Text("独立激活器", style = MaterialTheme.typography.titleLarge)', 'Text("独立 Shell 通道", style = MaterialTheme.typography.titleLarge)')
           text = text.replace('Text("激活桥接：$activationStatus")', 'Text("Shell 通道：$activationStatus")')
           text = text.replace('Shizuku 激活与音频捕获授权是两项独立权限；激活成功不代表可以捕获所有应用音频。', '此连接只验证并保持 Shizuku Shell 通道，不等于全局音频变调已经启动；系统音频处理仍需单独验证。')
