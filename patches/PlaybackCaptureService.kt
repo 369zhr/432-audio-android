@@ -14,6 +14,8 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +39,16 @@ class PlaybackCaptureService : Service() {
     private var recorder: AudioRecord? = null
     private val stopping = AtomicBoolean(true)
     private val generation = AtomicInteger(0)
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** Compose-observed monitor state is always published on the main thread. */
+    private fun publishMonitorState(snapshot: AudioMonitorSnapshot, session: Int? = null) {
+        mainHandler.post {
+            if (session == null || generation.get() == session) {
+                AudioMonitorState.update(snapshot)
+            }
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -55,7 +67,7 @@ class PlaybackCaptureService : Service() {
             intent?.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
         }
         if (resultCode == 0 || data == null) {
-            AudioMonitorState.update(AudioMonitorSnapshot(message = "缺少系统捕获授权"))
+            publishMonitorState(AudioMonitorSnapshot(message = "缺少系统捕获授权"))
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -78,7 +90,7 @@ class PlaybackCaptureService : Service() {
             mediaProjection.registerCallback(callback, android.os.Handler(android.os.Looper.getMainLooper()))
             startCapture(mediaProjection, session, startId)
         } catch (t: Throwable) {
-            AudioMonitorState.update(
+            publishMonitorState(
                 AudioMonitorSnapshot(message = "启动捕获失败：${t.message ?: t.javaClass.simpleName}")
             )
             stopCapture()
@@ -158,8 +170,8 @@ class PlaybackCaptureService : Service() {
             }
         }
 
-        AudioMonitorState.update(
-            AudioMonitorSnapshot(running = true, message = "正在捕获允许共享的媒体音频")
+        publishMonitorState(
+            AudioMonitorSnapshot(running = true, message = "正在捕获允许共享的媒体音频"), session
         )
 
         captureJob = scope.launch {
@@ -172,7 +184,7 @@ class PlaybackCaptureService : Service() {
                         val pcm = if (count == frame.size) frame.copyOf() else frame.copyOf(count)
                         val reading = FrequencyAnalyzer.dominantFrequency(pcm, sampleRate)
                         if (generation.get() == session && !stopping.get()) {
-                            AudioMonitorState.update(
+                            publishMonitorState(
                                 AudioMonitorSnapshot(
                                     running = true,
                                     inputFrequencyHz = reading?.dominantFrequencyHz,
@@ -180,13 +192,13 @@ class PlaybackCaptureService : Service() {
                                     spectrum = reading?.spectrum ?: emptyList(),
                                     message = if (reading == null) "已捕获音频，未检测到稳定频谱峰值"
                                               else "正在实时分析输入音频"
-                                )
+                                ), session
                             )
                         }
                     } else if (count < 0) {
                         if (generation.get() == session && !stopping.get()) {
-                            AudioMonitorState.update(
-                                AudioMonitorSnapshot(running = false, message = "音频读取错误：$count")
+                            publishMonitorState(
+                                AudioMonitorSnapshot(running = false, message = "音频读取错误：$count"), session
                             )
                         }
                         break
@@ -196,14 +208,14 @@ class PlaybackCaptureService : Service() {
                 // Expected during an explicit stop.
             } catch (t: Throwable) {
                 if (generation.get() == session && !stopping.get()) {
-                    AudioMonitorState.update(
-                        AudioMonitorSnapshot(message = "监测中断：${t.message ?: t.javaClass.simpleName}")
+                    publishMonitorState(
+                        AudioMonitorSnapshot(message = "监测中断：${t.message ?: t.javaClass.simpleName}"), session
                     )
                 }
             } finally {
                 releaseAudioRecord()
                 if (generation.get() == session && !stopping.get()) {
-                    AudioMonitorState.update(AudioMonitorSnapshot(message = "音频采集已结束"))
+                    publishMonitorState(AudioMonitorSnapshot(message = "音频采集已结束"), session)
                     stopSelf(startId)
                 }
             }
@@ -229,7 +241,7 @@ class PlaybackCaptureService : Service() {
             try { activeProjection.unregisterCallback(callback) } catch (_: Throwable) {}
         }
         try { activeProjection?.stop() } catch (_: Throwable) {}
-        AudioMonitorState.update(AudioMonitorSnapshot(message = "已停止监测"))
+        publishMonitorState(AudioMonitorSnapshot(message = "已停止监测"))
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
