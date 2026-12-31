@@ -155,7 +155,7 @@ internal fun TraditionalMusicLab() {
                 Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("历史律制", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("历代方案 · 点击进入独立研究与应用页面", style = MaterialTheme.typography.bodySmall)
+                        Text("历代方案 · 可执行方案会切换计算，研究档案保留史料边界", style = MaterialTheme.typography.bodySmall)
                     }
                     Text("›", style = MaterialTheme.typography.headlineMedium)
                 }
@@ -265,7 +265,7 @@ internal fun TraditionalMusicLab() {
                     OutlinedButton(onClick = { selectedHistoricalId = null }) { Text("返回方案选择") }
                 } else {
                     Text("历史律制", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                    Text("选择一套历史方案，进入独立工作页。已接入计算的方案会立即参与五音与十二律计算；研究档案会保留其研究状态，不虚构尚未复原的算法。",
+                    Text("选择一套历史方案。已接入计算核心的方案会立即改变五音与十二律结果；其余方案仅打开研究档案，不会伪装成已经生效的算法。",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     rankedSchemes.forEachIndexed { index, scheme ->
                         val active = ToneSession.activeHistoricalSchemeId == scheme.id
