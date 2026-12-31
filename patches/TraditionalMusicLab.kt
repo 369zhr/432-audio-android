@@ -69,7 +69,7 @@ internal object TraditionalToneEngine {
         return value
     }
 
-    private fun nearestLue(ratio: Double, law: String): String {
+    fun nearestLueName(ratio: Double, law: String): String {
         val values = ratios(law)
         val index = values.indices.minByOrNull {
             kotlin.math.abs(1200.0 * ln(octaveRatio(ratio) / values[it]) / ln(2.0))
@@ -177,7 +177,11 @@ internal fun TraditionalMusicLab() {
                 ToneCircle(view, shown.map { it.first })
                 shown.forEach { (name, hz) ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(name, style = MaterialTheme.typography.titleMedium)
+                        Column(Modifier.weight(1f)) {
+                            Text(name, style = MaterialTheme.typography.titleMedium)
+                            Text(TraditionalToneEngine.nearestLueName(hz / config.huangzhongHz, law) + "律位",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Text("%.3f Hz".format(hz), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
