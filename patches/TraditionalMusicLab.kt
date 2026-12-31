@@ -215,7 +215,25 @@ internal fun TraditionalMusicLab() {
         }
     }
 
-    if (showHelp) {\n        AlertDialog(onDismissRequest = { showHelp = false }, title = { Text("五音十二律 · 新手说明") },\n            text = { Text("五音：宫、商、角、徵、羽，是传统五声音阶的五个音级。\\n\\n十二律：黄钟、大吕、太簇、夹钟、姑洗、仲吕、蕤宾、林钟、夷则、南吕、无射、应钟。\\n\\n旋宫：选择哪一律作为宫音，其余四音就按当前律制重新推算，因此频率会改变。\\n\\n三分损益律：按纯五度关系生律，十二律并非严格等距。\\n十二平均律：将一个八度平均分成十二份。朱载堉在明代对十二平均律作出了重要的精密数学研究。\\n\\n黄钟基准频率：本软件计算绝对频率的实验起点，不代表古代黄钟只有一个公认的现代频率。") },\n            confirmButton = { TextButton(onClick = { showHelp = false }) { Text("明白了") } })\n    }\n\n    if (showSave) {
+    if (showHelp) {
+        AlertDialog(
+            onDismissRequest = { showHelp = false },
+            title = { Text("五音十二律 · 新手说明") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("五音：宫、商、角、徵、羽，是传统五声音阶的五个音级。")
+                    Text("十二律：黄钟、大吕、太簇、夹钟、姑洗、仲吕、蕤宾、林钟、夷则、南吕、无射、应钟。")
+                    Text("旋宫：选择哪一律作为宫音，其余四音就按当前律制重新推算，因此频率会改变。")
+                    Text("三分损益律：按纯五度关系生律，十二律并非严格等距。")
+                    Text("十二平均律：将一个八度平均分成十二份。朱载堉在明代对十二平均律作出了重要的精密数学研究。")
+                    Text("黄钟基准频率：本软件计算绝对频率的实验起点，不代表古代黄钟只有一个公认的现代频率。")
+                }
+            },
+            confirmButton = { TextButton(onClick = { showHelp = false }) { Text("明白了") } }
+        )
+    }
+
+    if (showSave) {
         AlertDialog(
             onDismissRequest = { showSave = false },
             title = { Text("保存个性方案") },
