@@ -78,7 +78,12 @@ object ShizukuActivation {
                 return
             }
             if (activeConnection != null) {
-                publish(if (connectionReady) "独立 Shell 通道已连接" else "独立 Shell 通道正在连接", onResult, connectionReady, connectionGeneration.get())
+                val status = if (connectionReady) {
+                    "独立 Shell 通道已连接"
+                } else {
+                    "连接状态待确认；请先重试断开或刷新 Shizuku 状态"
+                }
+                publish(status, onResult, connectionReady, connectionGeneration.get())
                 return
             }
             val token = connectionGeneration.incrementAndGet()
@@ -112,9 +117,16 @@ object ShizukuActivation {
             Shizuku.bindUserService(args, connection)
             publish("正在连接独立 Shell 通道……", onResult, false)
         } catch (t: Throwable) {
+            // Invalidate any Binder callback that may arrive after bindUserService failed.
+            val failedGeneration = connectionGeneration.incrementAndGet()
             activeArgs = null
             activeConnection = null
-            publish("连接失败：${t.message ?: t.javaClass.simpleName}", onResult, false)
+            publish(
+                "连接失败：${t.message ?: t.javaClass.simpleName}",
+                onResult,
+                false,
+                failedGeneration
+            )
         }
     }
 
@@ -125,14 +137,21 @@ object ShizukuActivation {
             publish("当前没有保持连接的独立通道", onResult, false)
             return
         }
-        connectionGeneration.incrementAndGet()
+        val stopGeneration = connectionGeneration.incrementAndGet()
         try {
             Shizuku.unbindUserService(args, connection, true)
             activeArgs = null
             activeConnection = null
-            publish("已主动断开独立 Shell 通道", onResult, false)
+            publish("已主动断开独立 Shell 通道", onResult, false, stopGeneration)
         } catch (t: Throwable) {
-            publish("断开失败：${t.message ?: t.javaClass.simpleName}", onResult, connectionReady)
+            // Keep the connection handles so the user can retry unbinding, but do not
+            // claim that the channel is ready after an unsuccessful disconnect request.
+            publish(
+                "断开请求失败，连接状态待确认：${t.message ?: t.javaClass.simpleName}",
+                onResult,
+                false,
+                stopGeneration
+            )
         }
     }
     fun inspectAudioFramework(context: Context, onResult: (String) -> Unit) {
