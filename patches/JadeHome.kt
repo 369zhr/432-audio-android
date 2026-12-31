@@ -1,5 +1,6 @@
 package com.example.audi432
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,6 +39,12 @@ internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpe
     val themeController = LocalJadeThemeController.current
     val liquid = themeController.mode == JadeThemeMode.LIQUID
     var selectedTone by rememberSaveable { mutableIntStateOf(0) }
+    var engineEnabled by rememberSaveable { mutableStateOf(false) }
+    val pulse by rememberInfiniteTransition(label = "jade-engine").animateFloat(
+        initialValue = 0.94f, targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "jade-pulse"
+    )
     val names = listOf("宫", "商", "角", "徵", "羽")
     val bg = if (liquid) JadeBg else Color(0xFF183D34)
     val panelTop = if (liquid) Color(0xFF1B6955) else Color(0xFF356B58)
@@ -73,6 +80,10 @@ internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpe
             Canvas(Modifier.fillMaxSize()) {
                 val c = Offset(size.width / 2f, size.height / 2f)
                 val r = size.minDimension * .335f
+                if (engineEnabled) {
+                    drawCircle(JadeLight.copy(alpha = 0.10f), r + 26.dp.toPx(), c, style = Stroke(7.dp.toPx()))
+                    drawCircle(JadeFlow.copy(alpha = 0.16f), r + 19.dp.toPx(), c, style = Stroke(5.dp.toPx()))
+                }
                 if (liquid) {
                     // Liquid jade: layered translucent gradients, inner light and fluid highlights.
                     drawCircle(Color.Black.copy(alpha=.48f), r+22.dp.toPx(), Offset(c.x,c.y+8.dp.toPx()), style=Stroke(31.dp.toPx()))
@@ -101,21 +112,37 @@ internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpe
             }
             names.forEachIndexed { i, name ->
                 val angle = -PI/2 + i*2*PI/5
-                val x = centerX + radius*cos(angle).toFloat()
-                val y = 146.dp + radius*sin(angle).toFloat()
+                val dx = radius*cos(angle).toFloat()
+                val dy = radius*sin(angle).toFloat()
                 val nodeBrush = if (liquid)
                     Brush.radialGradient(listOf(Color(0xFF3A8D70),JadeDeep,Color(0xFF05251F)))
                 else Brush.linearGradient(listOf(Color(0xFF6F9278),Color(0xFF315D49),Color(0xFF1B4034)))
-                Box(Modifier.offset(x=x-25.dp,y=y-25.dp).size(50.dp).clip(CircleShape)
+                Box(Modifier.align(Alignment.Center).offset(x=dx,y=dy).size(48.dp).clip(CircleShape)
                     .background(nodeBrush)
                     .border(if(liquid) 1.5.dp else 1.dp,
                         Brush.linearGradient(listOf(jadeLight,textGold.copy(alpha=.55f),JadeCore)),CircleShape)
                     .clickable { selectedTone=i }, contentAlignment=Alignment.Center) {
-                    Text(name,color=if(selectedTone==i) Color.White else textGold,fontSize=24.sp,fontWeight=FontWeight.SemiBold)
+                    Text(name,color=if(selectedTone==i) Color.White else textGold,
+                        fontSize=22.sp,fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false)
+                }
+            }
+            Box(Modifier.align(Alignment.Center).size(76.dp * if(engineEnabled) pulse else 1f)
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(
+                    if(engineEnabled) JadeFlow.copy(alpha=.72f) else Color(0xFF164D40),
+                    JadeDeep, Color(0xFF082A24))))
+                .border(1.5.dp, if(engineEnabled) JadeLight.copy(alpha=.9f) else JadeGold.copy(alpha=.55f), CircleShape)
+                .clickable { engineEnabled = !engineEnabled }, contentAlignment=Alignment.Center) {
+                Column(horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.Center) {
+                    Text(if(engineEnabled) "♫" else "⏻", color=if(engineEnabled) Color.White else JadeGold,
+                        fontSize=26.sp, fontWeight=FontWeight.Bold)
+                    Text(if(engineEnabled) "已开启" else "启动", color=Color.White, fontSize=10.sp,
+                        fontWeight=FontWeight.SemiBold)
                 }
             }
         }
 
+        Text(if(engineEnabled) "音律引擎已开启 · 系统音频处理仍需完成授权与连接" else "点击玉环中央，开启音律引擎", color=if(engineEnabled) jadeLight else textGold.copy(alpha=.78f), fontSize=11.sp)
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
             .background(Brush.linearGradient(listOf(panelTop,panelBottom,if(liquid) Color(0xFF164E40) else Color(0xFF284D3D))))
             .border(1.dp,jadeLight.copy(alpha=if(liquid) .38f else .25f),RoundedCornerShape(22.dp))
