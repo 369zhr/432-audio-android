@@ -98,8 +98,16 @@ internal object ToneSession {
         selectedToneIndex = snapshot.selectedToneIndex.coerceIn(0, 4)
         selectedLyuIndex = snapshot.selectedLyuIndex.coerceIn(0, 11)
         pitchSelectionKind = snapshot.pitchSelectionKind
-        setHistoricalScheme(context, snapshot.activeHistoricalSchemeId)
+        val restoredSchemeLaw = when (snapshot.activeHistoricalSchemeId) {
+            HistoricalTuningCatalog.DEFAULT_SCHEME_ID -> LawMode.SANFEN
+            "zhu_zaiyu_equal_temperament" -> LawMode.EQUAL
+            else -> null
+        }
+        if (restoredSchemeLaw == snapshot.config.law) {
+            activeHistoricalSchemeId = snapshot.activeHistoricalSchemeId
+        }
         context.applicationContext.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit()
+            .putString("active_historical_scheme", activeHistoricalSchemeId)
             .putInt("selected_tone_index", selectedToneIndex)
             .putInt("selected_lyu_index", selectedLyuIndex)
             .putString("pitch_selection_kind", pitchSelectionKind.name)
