@@ -53,6 +53,8 @@ jobs:
           mkdir -p source/app/src/main/java/com/example/audi432 source/app/src/test/java/com/example/audi432
           cp patches/TraditionalMusicLab.kt source/app/src/main/java/com/example/audi432/TraditionalMusicLab.kt
           cp patches/TraditionalToneEngineTest.kt source/app/src/test/java/com/example/audi432/TraditionalToneEngineTest.kt
+          cp patches/WirelessDebuggingGuide.kt source/app/src/main/java/com/example/audi432/WirelessDebuggingGuide.kt
+          cp patches/ShizukuActivation.kt source/app/src/main/java/com/example/audi432/ShizukuActivation.kt
           python3 - <<'PY'
           from pathlib import Path
           main = Path("source/app/src/main/java/com/example/audi432/MainActivity.kt")
@@ -61,7 +63,24 @@ jobs:
           new = 'Text("中华音律实验室 · 音频处理开发版")\n\n        TraditionalMusicLab()'
           if old not in text:
               raise SystemExit("Could not find the expected home-screen insertion point; refusing to alter unknown UI.")
-          main.write_text(text.replace(old, new, 1))
+          if "WirelessDebuggingGuide()" not in text:
+              text = text.replace("TraditionalMusicLab()", "TraditionalMusicLab()\\n\\n        WirelessDebuggingGuide()", 1)
+          target = text.find('Text("目标基准频率"')
+          if target >= 0:
+              start = text.rfind("        Card {", 0, target)
+              end = text.find("\\n        Card {", target)
+              if start >= 0 and end > start:
+                  text = text[:start] + text[end + 1:]
+          scan = text.find('Text("系统输出音效能力扫描"')
+          if scan >= 0:
+              next_section = text.find("OutlinedButton(onClick = {\\n                    frameworkReport", scan)
+              if next_section > scan:
+                  text = text[:scan] + text[next_section:]
+          text = text.replace('Text("授权并执行独立激活检测")', 'Text("连接并保持独立通道")')
+          text = text.replace('                }) { Text("连接并保持独立通道") }',
+              '                }) { Text("连接并保持独立通道") }\\n                OutlinedButton(onClick = { ShizukuActivation.stopActivation { activationStatus = it } }) { Text("主动断开") }')
+          text = text.replace('Text("432 Audio", style = MaterialTheme.typography.headlineLarge)', 'Text("中华音律实验室", style = MaterialTheme.typography.headlineLarge)')
+          main.write_text(text)
           manifest = Path("source/app/src/main/AndroidManifest.xml")
           manifest_text = manifest.read_text().replace('android:label="432 Audio"', 'android:label="中华音律实验室"')
           manifest.write_text(manifest_text)
