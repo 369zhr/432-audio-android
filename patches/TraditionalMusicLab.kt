@@ -120,11 +120,26 @@ internal fun TraditionalMusicLab() {
             Text("中华音律 · 五音十二律", style = MaterialTheme.typography.headlineSmall)
             Text("从黄钟基准出发，观察十二律与宫商角徵羽的关系。这里的频率是可调实验基准下的理论值。", style = MaterialTheme.typography.bodyMedium)
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LawMode.values().forEach { mode ->
                     val selected = config.law == mode
-                    if (selected) Button(onClick = { change(ToneConfig(mode)) }) { Text(mode.title) }
-                    else OutlinedButton(onClick = { change(ToneConfig(mode)) }) { Text(mode.title) }
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        onClick = { change(ToneConfig(mode)) },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(mode.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(if (mode == LawMode.SANFEN) "纯五度相生" else "八度十二等分",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (selected) "当前使用 · 点击重置" else "点击切换",
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
                 }
             }
             Text(
