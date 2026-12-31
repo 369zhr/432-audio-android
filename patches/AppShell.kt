@@ -53,7 +53,7 @@ internal fun AudioAppShell(activity: MainActivity) {
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) { TraditionalMusicLab() }
-                2 -> AudioHome(activity)
+                2 -> AudioLaboratoryHome(activity)
                 else -> Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
