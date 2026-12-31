@@ -58,7 +58,12 @@ class PlaybackCaptureService : Service() {
             stopCapture(startId)
             return START_NOT_STICKY
         }
-        if (captureJob?.isActive == true || projection != null) return START_NOT_STICKY
+        if (captureJob?.isActive == true || projection != null) {
+            // A duplicate start request does not replace the active capture session,
+            // but its startId becomes the latest outstanding Service start request.
+            activeStartId = startId
+            return START_NOT_STICKY
+        }
 
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
         @Suppress("DEPRECATION")
@@ -91,12 +96,12 @@ class PlaybackCaptureService : Service() {
             projection = mediaProjection
             val callback = object : MediaProjection.Callback() {
                 override fun onStop() {
-                    if (generation.get() == session) stopCapture(startId)
+                    if (generation.get() == session) stopCapture()
                 }
             }
             projectionCallback = callback
             mediaProjection.registerCallback(callback, android.os.Handler(android.os.Looper.getMainLooper()))
-            startCapture(mediaProjection, session, startId)
+            startCapture(mediaProjection, session)
         } catch (t: Throwable) {
             stopCapture(startId, "启动捕获失败：${t.message ?: t.javaClass.simpleName}")
         }
@@ -122,7 +127,7 @@ class PlaybackCaptureService : Service() {
         }
     }
 
-    private fun startCapture(mediaProjection: MediaProjection, session: Int, startId: Int) {
+    private fun startCapture(mediaProjection: MediaProjection, session: Int) {
         val sampleRate = 48_000
         val format = AudioFormat.Builder()
             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
@@ -181,6 +186,7 @@ class PlaybackCaptureService : Service() {
 
         captureJob = scope.launch {
             val frame = ShortArray(4096)
+            var terminalMessage = "音频采集已结束"
             try {
                 while (generation.get() == session && !stopping.get() &&
                     audioRecord.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
@@ -201,27 +207,24 @@ class PlaybackCaptureService : Service() {
                             )
                         }
                     } else if (count < 0) {
-                        if (generation.get() == session && !stopping.get()) {
-                            publishMonitorState(
-                                AudioMonitorSnapshot(running = false, message = "音频读取错误：$count"), session
-                            )
-                        }
+                        terminalMessage = "音频读取错误：$count"
                         break
                     }
                 }
             } catch (_: CancellationException) {
                 // Expected during an explicit stop.
             } catch (t: Throwable) {
-                if (generation.get() == session && !stopping.get()) {
-                    publishMonitorState(
-                        AudioMonitorSnapshot(message = "监测中断：${t.message ?: t.javaClass.simpleName}"), session
-                    )
-                }
+                terminalMessage = "监测中断：${t.message ?: t.javaClass.simpleName}"
             } finally {
                 releaseAudioRecord()
                 if (generation.get() == session && !stopping.get()) {
-                    publishMonitorState(AudioMonitorSnapshot(message = "音频采集已结束"), session)
-                    stopSelf(startId)
+                    // Finish on the main thread so projection, foreground-service and
+                    // Compose-observed state are cleaned up through one stop path.
+                    mainHandler.post {
+                        if (generation.get() == session && !stopping.get()) {
+                            stopCapture(finalMessage = terminalMessage)
+                        }
+                    }
                 }
             }
         }
