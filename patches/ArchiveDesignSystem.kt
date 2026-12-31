@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 
 private val Jade = Color(0xFF34534A)
 private val JadeContainer = Color(0xFFDCE9DF)
-private val Bronze = Color(0xFF98764A)
+private val BronzeAccent = Color(0xFF98764A)
 private val Paper = Color(0xFFF5F1E8)
 private val PaperSurface = Color(0xFFFFFCF5)
 private val Vermilion = Color(0xFFA65345)
@@ -25,7 +25,7 @@ private val ArchiveLightColors = lightColorScheme(
     onPrimary = Color.White,
     primaryContainer = JadeContainer,
     onPrimaryContainer = Color(0xFF1E382F),
-    secondary = Bronze,
+    secondary = BronzeAccent,
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFE8DDC9),
     onSecondaryContainer = Ink,
@@ -91,5 +91,5 @@ object ArchiveStatusColors {
     val Success = SuccessGreen
     val Warning = Color(0xFFA97836)
     val Error = Vermilion
-    val Bronze = Bronze
+    val Bronze = BronzeAccent
 }
