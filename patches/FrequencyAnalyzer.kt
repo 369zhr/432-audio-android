@@ -1,0 +1,151 @@
+package com.example.audi432
+
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.ln
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+data class FrequencyReading(
+    val dominantFrequencyHz: Double,
+    val peakMagnitude: Double,
+    val confidence: Double,
+    val spectrum: List<Float>
+)
+
+/**
+ * Zero-padded radix-2 FFT analyser.
+ * Reports the strongest spectral peak, not necessarily a polyphonic signal's perceived fundamental.
+ */
+object FrequencyAnalyzer {
+    private const val ZERO_PADDING_FACTOR = 4
+
+    fun dominantFrequency(
+        pcm: ShortArray,
+        sampleRate: Int,
+        minHz: Double = 35.0,
+        maxHz: Double = 4000.0
+    ): FrequencyReading? {
+        val windowSize = Integer.highestOneBit(pcm.size)
+        if (windowSize < 1024 || sampleRate <= 0 || minHz <= 0.0 || maxHz <= minHz) return null
+
+        val fftSize = windowSize * ZERO_PADDING_FACTOR
+        val real = DoubleArray(fftSize)
+        val imag = DoubleArray(fftSize)
+
+        var mean = 0.0
+        for (i in 0 until windowSize) mean += pcm[i].toDouble()
+        mean /= windowSize
+
+        // Apply the Hann window to the real samples; the remaining FFT input is zero padding.
+        for (i in 0 until windowSize) {
+            val hann = 0.5 * (1.0 - cos(2.0 * PI * i / (windowSize - 1)))
+            real[i] = (pcm[i].toDouble() - mean) * hann
+        }
+
+        fft(real, imag)
+        val binHz = sampleRate.toDouble() / fftSize
+        val first = maxOf(1, (minHz / binHz).toInt())
+        val last = minOf(fftSize / 2 - 1, (minOf(maxHz, sampleRate / 2.0) / binHz).toInt())
+        if (last <= first) return null
+
+        var peakBin = first
+        var peakPower = 0.0
+        var totalPower = 0.0
+        for (k in first..last) {
+            val power = real[k] * real[k] + imag[k] * imag[k]
+            totalPower += power
+            if (power > peakPower) {
+                peakPower = power
+                peakBin = k
+            }
+        }
+        if (peakPower <= 1e-12) return null
+
+        // Four-times zero padding reduces the interpolation bias that caused 432 Hz
+        // to be reported as approximately 431.88 Hz with the old 4096-point FFT.
+        fun logPower(k: Int): Double {
+            val power = real[k] * real[k] + imag[k] * imag[k]
+            return ln(maxOf(power, 1e-20))
+        }
+        val left = logPower(peakBin - 1)
+        val center = logPower(peakBin)
+        val right = logPower(peakBin + 1)
+        val denominator = left - 2.0 * center + right
+        val offset = if (kotlin.math.abs(denominator) > 1e-12) {
+            (0.5 * (left - right) / denominator).coerceIn(-1.0, 1.0)
+        } else 0.0
+        val frequency = (peakBin + offset) * binHz
+
+        // Zero padding increases the number of bins; compensate so confidence
+        // remains comparable to the original unpadded spectrum.
+        val confidence = (peakPower / maxOf(totalPower, 1e-12) * ZERO_PADDING_FACTOR)
+            .coerceIn(0.0, 1.0)
+
+        val bands = 72
+        val lowLog = ln(35.0)
+        val highLog = ln(minOf(8_000.0, sampleRate / 2.0))
+        val raw = FloatArray(bands)
+        var displayMax = 1e-12
+        for (i in 0 until bands) {
+            val f0 = kotlin.math.exp(lowLog + (highLog - lowLog) * i / bands)
+            val f1 = kotlin.math.exp(lowLog + (highLog - lowLog) * (i + 1) / bands)
+            val k0 = maxOf(1, (f0 / binHz).toInt())
+            val k1 = minOf(fftSize / 2 - 1, maxOf(k0, (f1 / binHz).toInt()))
+            var bandPower = 0.0
+            for (k in k0..k1) {
+                bandPower = maxOf(bandPower, real[k] * real[k] + imag[k] * imag[k])
+            }
+            raw[i] = bandPower.toFloat()
+            displayMax = maxOf(displayMax, bandPower)
+        }
+        val spectrum = raw.map { value ->
+            sqrt((value / displayMax).toDouble()).toFloat().coerceIn(0f, 1f)
+        }
+        return FrequencyReading(frequency, sqrt(peakPower), confidence, spectrum)
+    }
+
+    private fun fft(real: DoubleArray, imag: DoubleArray) {
+        val n = real.size
+        var j = 0
+        for (i in 1 until n) {
+            var bit = n shr 1
+            while ((j and bit) != 0) {
+                j = j xor bit
+                bit = bit shr 1
+            }
+            j = j xor bit
+            if (i < j) {
+                val tr = real[i]; real[i] = real[j]; real[j] = tr
+                val ti = imag[i]; imag[i] = imag[j]; imag[j] = ti
+            }
+        }
+
+        var len = 2
+        while (len <= n) {
+            val angle = -2.0 * PI / len
+            val wLenR = cos(angle)
+            val wLenI = sin(angle)
+            var start = 0
+            while (start < n) {
+                var wr = 1.0
+                var wi = 0.0
+                for (i in 0 until len / 2) {
+                    val even = start + i
+                    val odd = even + len / 2
+                    val tr = real[odd] * wr - imag[odd] * wi
+                    val ti = real[odd] * wi + imag[odd] * wr
+                    real[odd] = real[even] - tr
+                    imag[odd] = imag[even] - ti
+                    real[even] += tr
+                    imag[even] += ti
+                    val nextWr = wr * wLenR - wi * wLenI
+                    wi = wr * wLenI + wi * wLenR
+                    wr = nextWr
+                }
+                start += len
+            }
+            len = len shl 1
+        }
+    }
+}
