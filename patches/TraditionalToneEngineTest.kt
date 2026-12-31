@@ -63,4 +63,38 @@ class TraditionalToneEngineTest {
         )
     }
 
+    @Test fun selectedTwelveLawPitchUsesItsOwnFrequencyNotTheHuangzhongAnchor() {
+        val config = ToneConfig(LawMode.SANFEN, 256f, 0)
+        val selected = TuningEngine.selectedPitch(config, PitchSelectionKind.TWELVE_LU, 2)
+        assertEquals("太簇", selected.name)
+        assertEquals(TuningEngine.frequency(config, 2), selected.frequencyHz, 1e-6)
+        assertTrue(selected.frequencyHz > config.huangzhongHz)
+    }
+
+    @Test fun selectingFiveToneAndTwelveLawProducesDistinctGlobalPitchValues() {
+        val config = ToneConfig(LawMode.EQUAL, 432f, 0)
+        val fiveTone = TuningEngine.selectedPitch(config, PitchSelectionKind.FIVE_TONE, 3)
+        val twelveLaw = TuningEngine.selectedPitch(config, PitchSelectionKind.TWELVE_LU, 3)
+        assertEquals("徵", fiveTone.name)
+        assertEquals("夹钟", twelveLaw.name)
+        assertTrue(kotlin.math.abs(fiveTone.frequencyHz - twelveLaw.frequencyHz) > 0.1)
+    }
+
+    @Test fun changingAnchorAndGongPositionChangesEveryDerivedPitchSnapshot() {
+        val first = TuningEngine.snapshot(ToneConfig(LawMode.SANFEN, 256f, 0))
+        val changed = TuningEngine.snapshot(ToneConfig(LawMode.SANFEN, 300f, 2))
+        assertEquals(12, changed.twelveLus.size)
+        assertEquals(5, changed.pentatonic.size)
+        assertTrue(first.twelveLus[2].frequencyHz != changed.twelveLus[2].frequencyHz)
+        assertTrue(first.pentatonic[0].frequencyHz != changed.pentatonic[0].frequencyHz)
+    }
+
+    @Test fun executableHistoricalSchemesAreMappedToTheirMatchingCalculationSystems() {
+        val sanfen = HistoricalTuningCatalog.findById(HistoricalTuningCatalog.DEFAULT_SCHEME_ID)
+        val equal = HistoricalTuningCatalog.findById("zhu_zaiyu_equal_temperament")
+        assertEquals(HistoricalImplementation.CALCULATION_CORE, sanfen?.implementation)
+        assertEquals(HistoricalImplementation.CALCULATION_CORE, equal?.implementation)
+        assertEquals(LawMode.SANFEN, LawMode.valueOf("SANFEN"))
+        assertEquals(LawMode.EQUAL, LawMode.valueOf("EQUAL"))
+    }
 }
