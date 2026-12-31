@@ -16,13 +16,13 @@ internal fun WirelessDebuggingGuide() {
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("无线调试启动", style = MaterialTheme.typography.titleLarge)
-            Text("用于在没有电脑的情况下，通过 Android 无线调试启动 Shizuku。配对本身由 Shizuku 的官方配对流程完成；本页提供入口和逐步说明，不会假装已经自动配对。")
+            Text("Android 11 及以上可通过无线调试在手机本机启动 Shizuku，不需要电脑。配对由 Shizuku 官方配对流程完成；通常只需配对一次，但每次重启手机后仍需重新启动 Shizuku 服务。")
             Text("操作步骤", style = MaterialTheme.typography.titleMedium)
             Text("1. 打开系统开发者选项，开启“无线调试”。")
             Text("2. 打开 Shizuku，选择“通过无线调试启动”。")
             Text("3. 在 Shizuku 中点“配对”，按系统弹出的配对码和端口完成配对。")
-            Text("4. 配对成功后返回 Shizuku，启动服务；再回到本软件检测授权状态。")
-            Text("注意：配对成功不等于本软件已获得 Shizuku 授权；服务启动、应用授权和音频处理可用性是不同状态。")
+            Text("4. 配对成功后返回 Shizuku 首页，点击“启动”；再回到本软件检测授权状态。")
+            Text("小米设备排错：若输入配对码后立即失败，检查 Shizuku 通知是否允许显示，并尝试将通知样式切换为 Android；若 Shell 权限受限，可检查开发者选项中的“USB 调试（安全设置）”。同时允许 Shizuku 在后台运行。\n\n注意：配对成功不等于本软件已获得 Shizuku 授权；服务启动、应用授权和音频处理可用性是不同状态。")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     try {
