@@ -156,7 +156,7 @@ jobs:
                     monitor.outputConfidence?.let { "输出主峰能量占比参考：${"%.1f".format(it * 100)}%" } ?: "尚无输出分析帧",
                     style = MaterialTheme.typography.bodySmall
                 )
-"""
+          """
           if output_block not in text:
               raise SystemExit("Could not locate the obsolete DSP output display; refusing to leave a dead output meter.")
           text = text.replace(output_block, '"此页面只观测系统允许捕获的媒体音频，不执行全局变调。",\n                    style = MaterialTheme.typography.bodySmall)\n', 1)
