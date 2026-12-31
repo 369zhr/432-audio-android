@@ -76,8 +76,10 @@ jobs:
               if section >= 0:
                   start = text.rfind("        Card {", 0, section)
                   end = text.find("\n        Card {", section)
+                  if end < 0:
+                      end = text.find("\n    }\n}", section)
                   if start >= 0 and end > start:
-                      text = text[:start] + text[end + 1:]
+                      text = text[:start] + text[end:]
           scan = text.find('Text("系统输出音效能力扫描"')
           if scan >= 0:
               next_section = text.find("OutlinedButton(onClick = {\n                    frameworkReport", scan)
