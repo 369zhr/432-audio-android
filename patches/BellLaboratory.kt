@@ -20,6 +20,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private data class BellResearchEntry(
     val name: String,
@@ -160,6 +165,7 @@ private fun BellSoundTestPanel() {
     var baseHz by remember { mutableIntStateOf(440) }
     var harmonicMode by remember { mutableStateOf(true) }
     var playing by remember { mutableStateOf(false) }
+    val playbackScope = rememberCoroutineScope()
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("标准谐波测试音", style = MaterialTheme.typography.titleLarge)
@@ -180,10 +186,13 @@ private fun BellSoundTestPanel() {
                 style = MaterialTheme.typography.bodySmall)
             Button(onClick = {
                 playing = true
-                Thread {
-                    try { playReferenceSignal(baseHz.toDouble(), harmonicMode) }
-                    finally { playing = false }
-                }.start()
+                playbackScope.launch {
+                    try {
+                        playReferenceSignal(baseHz.toDouble(), harmonicMode)
+                    } finally {
+                        playing = false
+                    }
+                }
             }, enabled = !playing) { Text(if (playing) "正在播放…" else "播放测试音（2 秒）") }
             Text("提示：请先调低音量。频谱峰值可能因扬声器响应、房间反射和检测窗函数而有差异。",
                 style = MaterialTheme.typography.bodySmall,
@@ -192,37 +201,44 @@ private fun BellSoundTestPanel() {
     }
 }
 
-private fun playReferenceSignal(frequency: Double, includeHarmonics: Boolean) {
-    val sampleRate = 44100
-    val durationSeconds = 2
-    val count = sampleRate * durationSeconds
-    val pcm = ShortArray(count)
-    val amplitudes = if (includeHarmonics) doubleArrayOf(1.0, 0.48, 0.28, 0.18, 0.12)
-        else doubleArrayOf(1.0)
-    for (i in 0 until count) {
-        val t = i.toDouble() / sampleRate
-        val attack = (i.toDouble() / (sampleRate * 0.025)).coerceAtMost(1.0)
-        val release = exp(-t / 3.2)
-        var sample = 0.0
-        amplitudes.forEachIndexed { index, amp ->
-            sample += amp * sin(2.0 * PI * frequency * (index + 1) * t)
+private suspend fun playReferenceSignal(frequency: Double, includeHarmonics: Boolean) =
+    withContext(Dispatchers.IO) {
+        val sampleRate = 44100
+        val durationSeconds = 2
+        val count = sampleRate * durationSeconds
+        val pcm = ShortArray(count)
+        val amplitudes = if (includeHarmonics) doubleArrayOf(1.0, 0.48, 0.28, 0.18, 0.12)
+            else doubleArrayOf(1.0)
+        for (i in 0 until count) {
+            if (i % 4096 == 0) currentCoroutineContext().ensureActive()
+            val t = i.toDouble() / sampleRate
+            val attack = (i.toDouble() / (sampleRate * 0.025)).coerceAtMost(1.0)
+            val release = exp(-t / 3.2)
+            var sample = 0.0
+            amplitudes.forEachIndexed { index, amp ->
+                sample += amp * sin(2.0 * PI * frequency * (index + 1) * t)
+            }
+            val normalized = (sample / amplitudes.sum()) * attack * release * 0.72
+            pcm[i] = (normalized * Short.MAX_VALUE).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
-        val normalized = (sample / amplitudes.sum()) * attack * release * 0.72
-        pcm[i] = (normalized * Short.MAX_VALUE).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setBufferSizeInBytes(pcm.size * 2)
+            .setTransferMode(AudioTrack.MODE_STATIC).build()
+        try {
+            currentCoroutineContext().ensureActive()
+            val written = track.write(pcm, 0, pcm.size)
+            check(written == pcm.size) { "测试音数据未完整写入音频轨道" }
+            track.play()
+            while (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                currentCoroutineContext().ensureActive()
+                Thread.sleep(20L)
+            }
+        } finally {
+            try { if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.stop() } catch (_: Exception) {}
+            track.release()
+        }
     }
-    val track = AudioTrack.Builder()
-        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-        .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-            .setSampleRate(sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-        .setBufferSizeInBytes(pcm.size * 2)
-        .setTransferMode(AudioTrack.MODE_STATIC).build()
-    try {
-        track.write(pcm, 0, pcm.size)
-        track.play()
-        Thread.sleep(durationSeconds * 1000L + 120L)
-    } finally {
-        try { track.stop() } catch (_: Exception) {}
-        track.release()
-    }
-}
