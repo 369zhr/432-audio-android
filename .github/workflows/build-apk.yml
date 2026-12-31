@@ -71,6 +71,13 @@ jobs:
               end = text.find("\\n        Card {", target)
               if start >= 0 and end > start:
                   text = text[:start] + text[end + 1:]
+          for marker in ['Text("本地 WAV 变调播放"', 'Text("音频引擎"']:
+              section = text.find(marker)
+              if section >= 0:
+                  start = text.rfind("        Card {", 0, section)
+                  end = text.find("\\n        Card {", section)
+                  if start >= 0 and end > start:
+                      text = text[:start] + text[end + 1:]
           scan = text.find('Text("系统输出音效能力扫描"')
           if scan >= 0:
               next_section = text.find("OutlinedButton(onClick = {\\n                    frameworkReport", scan)
