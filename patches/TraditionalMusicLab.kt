@@ -89,11 +89,6 @@ internal fun TraditionalMusicLab() {
                         modifier = Modifier.weight(1f),
                         onClick = {
                             ToneSession.resetForLaw(context, mode)
-                            ToneSession.setHistoricalScheme(
-                                context,
-                                if (mode == LawMode.SANFEN) HistoricalTuningCatalog.DEFAULT_SCHEME_ID
-                                else "zhu_zaiyu_equal_temperament"
-                            )
                         },
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(
