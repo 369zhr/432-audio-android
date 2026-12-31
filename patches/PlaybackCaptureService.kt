@@ -1,0 +1,244 @@
+package com.example.audi432
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioPlaybackCaptureConfiguration
+import android.media.AudioRecord
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * Observes only playback streams that Android permits this app to capture.
+ * It never modifies, mutes, or reroutes another app's audio.
+ */
+class PlaybackCaptureService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var captureJob: Job? = null
+    private var projection: MediaProjection? = null
+    private var recorder: AudioRecord? = null
+    private val stopping = AtomicBoolean(true)
+    private val generation = AtomicInteger(0)
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopCapture()
+            return START_NOT_STICKY
+        }
+        if (captureJob?.isActive == true || projection != null) return START_NOT_STICKY
+
+        val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
+        val data = intent?.getParcelableExtraCompat(EXTRA_RESULT_DATA)
+        if (resultCode == 0 || data == null) {
+            AudioMonitorState.update(AudioMonitorSnapshot(message = "缺少系统捕获授权"))
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
+        val session = generation.incrementAndGet()
+        stopping.set(false)
+        createNotificationChannel()
+        try {
+            startAsForeground()
+            val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            val mediaProjection = manager.getMediaProjection(resultCode, data)
+                ?: error("MediaProjection 不可用")
+            projection = mediaProjection
+            mediaProjection.registerCallback(object : MediaProjection.Callback() {
+                override fun onStop() {
+                    if (generation.get() == session) stopCapture()
+                }
+            }, null)
+            startCapture(mediaProjection, session)
+        } catch (t: Throwable) {
+            AudioMonitorState.update(
+                AudioMonitorSnapshot(message = "启动捕获失败：${t.message ?: t.javaClass.simpleName}")
+            )
+            stopCapture()
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun startAsForeground() {
+        val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("432 Audio 正在监测音频")
+            .setContentText("正在分析允许捕获的应用媒体音频")
+            .setOngoing(true)
+            .build()
+
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun startCapture(mediaProjection: MediaProjection, session: Int) {
+        val sampleRate = 48_000
+        val format = AudioFormat.Builder()
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setSampleRate(sampleRate)
+            .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+            .build()
+
+        val config = AudioPlaybackCaptureConfiguration.Builder(mediaProjection)
+            .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+            .addMatchingUsage(AudioAttributes.USAGE_GAME)
+            .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+            .build()
+
+        val minBuffer = AudioRecord.getMinBufferSize(
+            sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
+        )
+        require(minBuffer > 0) { "设备不支持所选 AudioRecord 格式" }
+
+        val audioRecord = AudioRecord.Builder()
+            .setAudioFormat(format)
+            .setBufferSizeInBytes(maxOf(minBuffer * 2, sampleRate / 2))
+            .setAudioPlaybackCaptureConfig(config)
+            .build()
+
+        if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
+            audioRecord.release()
+            error("AudioRecord 初始化失败")
+        }
+
+        recorder = audioRecord
+        try {
+            audioRecord.startRecording()
+            check(audioRecord.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                "AudioRecord 未进入录音状态"
+            }
+        } catch (t: Throwable) {
+            if (recorder === audioRecord) recorder = null
+            try { audioRecord.release() } catch (_: Throwable) {}
+            throw t
+        }
+
+        AudioMonitorState.update(
+            AudioMonitorSnapshot(running = true, message = "正在捕获允许共享的媒体音频")
+        )
+
+        captureJob = scope.launch {
+            val frame = ShortArray(4096)
+            try {
+                while (generation.get() == session && !stopping.get() &&
+                    audioRecord.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                    val count = audioRecord.read(frame, 0, frame.size, AudioRecord.READ_BLOCKING)
+                    if (count > 0) {
+                        val pcm = if (count == frame.size) frame.copyOf() else frame.copyOf(count)
+                        val reading = FrequencyAnalyzer.dominantFrequency(pcm, sampleRate)
+                        if (generation.get() == session && !stopping.get()) {
+                            AudioMonitorState.update(
+                                AudioMonitorSnapshot(
+                                    running = true,
+                                    inputFrequencyHz = reading?.dominantFrequencyHz,
+                                    inputConfidence = reading?.confidence,
+                                    spectrum = reading?.spectrum ?: emptyList(),
+                                    message = if (reading == null) "已捕获音频，未检测到稳定频谱峰值"
+                                              else "正在实时分析输入音频"
+                                )
+                            )
+                        }
+                    } else if (count < 0) {
+                        if (generation.get() == session && !stopping.get()) {
+                            AudioMonitorState.update(
+                                AudioMonitorSnapshot(running = false, message = "音频读取错误：$count")
+                            )
+                        }
+                        break
+                    }
+                }
+            } catch (_: CancellationException) {
+                // Expected during an explicit stop.
+            } catch (t: Throwable) {
+                if (generation.get() == session && !stopping.get()) {
+                    AudioMonitorState.update(
+                        AudioMonitorSnapshot(message = "监测中断：${t.message ?: t.javaClass.simpleName}")
+                    )
+                }
+            } finally {
+                try { if (audioRecord.recordingState == AudioRecord.RECORDSTATE_RECORDING) audioRecord.stop() } catch (_: Throwable) {}
+                try { audioRecord.release() } catch (_: Throwable) {}
+                if (recorder === audioRecord) recorder = null
+                if (generation.get() == session && !stopping.get()) {
+                    AudioMonitorState.update(AudioMonitorSnapshot(message = "音频采集已结束"))
+                    stopSelf()
+                }
+            }
+        }
+    }
+
+    private fun stopCapture() {
+        if (!stopping.compareAndSet(false, true)) return
+        generation.incrementAndGet()
+        val activeRecorder = recorder
+        recorder = null
+        try { activeRecorder?.stop() } catch (_: Throwable) {}
+        try { activeRecorder?.release() } catch (_: Throwable) {}
+        captureJob?.cancel()
+        captureJob = null
+        val activeProjection = projection
+        projection = null
+        try { activeProjection?.stop() } catch (_: Throwable) {}
+        AudioMonitorState.update(AudioMonitorSnapshot(message = "已停止监测"))
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val channel = NotificationChannel(
+                CHANNEL_ID, "432 Audio 音频监测", NotificationManager.IMPORTANCE_LOW
+            )
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    override fun onDestroy() {
+        stopping.set(true)
+        generation.incrementAndGet()
+        try { recorder?.stop() } catch (_: Throwable) {}
+        try { recorder?.release() } catch (_: Throwable) {}
+        recorder = null
+        captureJob?.cancel()
+        captureJob = null
+        try { projection?.stop() } catch (_: Throwable) {}
+        projection = null
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val ACTION_START = "com.example.audi432.START_CAPTURE"
+        const val ACTION_STOP = "com.example.audi432.STOP_CAPTURE"
+        const val EXTRA_RESULT_CODE = "result_code"
+        const val EXTRA_RESULT_DATA = "result_data"
+        private const val CHANNEL_ID = "audio_monitor"
+        private const val NOTIFICATION_ID = 4321
+    }
+}
