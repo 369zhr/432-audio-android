@@ -17,6 +17,13 @@ internal data class ToneConfig(
     val gongIndex: Int = 0
 )
 
+internal data class ToneSessionSnapshot(
+    val config: ToneConfig,
+    val selectedToneIndex: Int,
+    val selectedLyuIndex: Int,
+    val pitchSelectionKind: PitchSelectionKind
+)
+
 internal object ToneSession {
     var config by mutableStateOf(ToneConfig())
         private set
@@ -50,6 +57,37 @@ internal object ToneSession {
         }.getOrDefault(PitchSelectionKind.FIVE_TONE)
         activeHistoricalSchemeId = if (law == LawMode.SANFEN) HistoricalTuningCatalog.DEFAULT_SCHEME_ID else "zhu_zaiyu_equal_temperament"
         initialized = true
+    }
+
+    fun snapshot(): ToneSessionSnapshot = ToneSessionSnapshot(
+        config = config,
+        selectedToneIndex = selectedToneIndex,
+        selectedLyuIndex = selectedLyuIndex,
+        pitchSelectionKind = pitchSelectionKind
+    )
+
+    fun restore(context: Context, snapshot: ToneSessionSnapshot) {
+        updateConfig(context, snapshot.config)
+        selectedToneIndex = snapshot.selectedToneIndex.coerceIn(0, 4)
+        selectedLyuIndex = snapshot.selectedLyuIndex.coerceIn(0, 11)
+        pitchSelectionKind = snapshot.pitchSelectionKind
+        context.applicationContext.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit()
+            .putInt("selected_tone_index", selectedToneIndex)
+            .putInt("selected_lyu_index", selectedLyuIndex)
+            .putString("pitch_selection_kind", pitchSelectionKind.name)
+            .apply()
+    }
+
+    fun resetForLaw(context: Context, law: LawMode) {
+        updateConfig(context, ToneConfig(law))
+        selectedToneIndex = 0
+        selectedLyuIndex = 0
+        pitchSelectionKind = PitchSelectionKind.FIVE_TONE
+        context.applicationContext.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit()
+            .putInt("selected_tone_index", 0)
+            .putInt("selected_lyu_index", 0)
+            .putString("pitch_selection_kind", PitchSelectionKind.FIVE_TONE.name)
+            .apply()
     }
 
     fun updateConfig(context: Context, next: ToneConfig) {
