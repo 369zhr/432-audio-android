@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,15 +100,18 @@ internal object TraditionalToneEngine {
 
 @Composable
 internal fun TraditionalMusicLab() {
-    var config by remember { mutableStateOf(ToneConfig()) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var config by remember { mutableStateOf(loadActiveToneConfig(context)) }
+    var selectedHistoricalId by rememberSaveable { mutableStateOf<String?>(null) }
     val undo = remember { mutableStateListOf<ToneConfig>() }
     var view by remember { mutableStateOf("五音") }
     var showSave by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
     var profileName by remember { mutableStateOf("") }
     var editingProfileIndex by remember { mutableIntStateOf(-1) }
-    val context = androidx.compose.ui.platform.LocalContext.current
     val profiles = remember { mutableStateListOf<ToneProfile>().apply { addAll(loadToneProfiles(context)) } }
+    LaunchedEffect(config) { saveActiveToneConfig(context, config) }
+    BackHandler(enabled = selectedHistoricalId != null) { selectedHistoricalId = null }
     val lawName = config.law.title
     val lüRatios = remember(config.law) { TraditionalToneEngine.ratios(lawName) }
     val tones = remember(config) { TraditionalToneEngine.pentatonic(lawName, config.huangzhongHz.toDouble(), config.gongIndex) }
@@ -176,22 +180,30 @@ internal fun TraditionalMusicLab() {
             Text("当前宫位：${TraditionalToneEngine.l吕Names[config.gongIndex]}", style = MaterialTheme.typography.bodySmall)
             Text("为什么频率会变？你指定了哪一律作为宫音，系统就以它为起点重新推算商、角、徵、羽；这就是旋宫。", style = MaterialTheme.typography.bodySmall)
 
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { view = "历史律制"; selectedHistoricalId = null },
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("历史律制", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("历代方案 · 点击进入独立研究与应用页面", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text("›", style = MaterialTheme.typography.headlineMedium)
+                }
+            }
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                listOf("五音", "相生", "十二律", "历史档案").forEach { item ->
+                listOf("五音", "相生", "十二律").forEach { item ->
                     if (view == item) Button(onClick = { view = item }) { Text(item) }
                     else OutlinedButton(onClick = { view = item }) { Text(item) }
                 }
             }
-            if (view == "历史档案") {
-                Text("历代律制档案", style = MaterialTheme.typography.titleLarge)
-                Text(
-                    "按历史影响与学术地位分层展示。档案收录不代表算法已经复原；只有标注为“计算核心”的方案才会参与当前实时计算。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            if (view == "历史律制") {
                 val rankedSchemes = HistoricalTuningCatalog.schemes.sortedBy {
                     when (it.recognition) {
                         HistoricalRecognition.FOUNDATIONAL -> 0
@@ -201,61 +213,80 @@ internal fun TraditionalMusicLab() {
                         HistoricalRecognition.NEEDS_REVIEW -> 4
                     }
                 }
-                rankedSchemes.forEachIndexed { index, scheme ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (scheme.id == HistoricalTuningCatalog.DEFAULT_SCHEME_ID)
-                                MaterialTheme.colorScheme.secondaryContainer
-                            else MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    ) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(13.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                val detail = rankedSchemes.firstOrNull { it.id == selectedHistoricalId }
+                if (detail != null) {
+                    TextButton(onClick = { selectedHistoricalId = null }) { Text("‹ 返回历史律制列表") }
+                    Text(detail.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    Text("${detail.period} · ${detail.representative ?: "传统基础方法"}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(detail.summary, style = MaterialTheme.typography.bodyLarge)
+                    val isExecutable = detail.implementation == HistoricalImplementation.CALCULATION_CORE
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(if (isExecutable) "已作为当前计算律制生效" else "已进入该历史方案的研究工作页")
+                            Text(if (isExecutable)
+                                "当前五音、十二律与频率显示将使用此方案的已接入计算核心。离开本页后仍会保留。"
+                            else
+                                "此方案已进入独立研究上下文并保留为当前选中档案；由于算法或实测数据尚未核验，当前频率不会伪装成该历史方案的计算结果。现行可执行计算仍为：${config.law.title}。",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Text("实现状态：${when (detail.implementation) {
+                        HistoricalImplementation.CALCULATION_CORE -> "可运行计算核心"
+                        HistoricalImplementation.METADATA_ONLY -> "历史资料档案，算法待实现"
+                        HistoricalImplementation.RESEARCH_ONLY -> "研究档案，等待实测数据"
+                        HistoricalImplementation.NEEDS_VERIFICATION -> "史料与算法待核验"
+                    }}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text("史料线索：${detail.sourceNotes.joinToString("、")}")
+                    detail.caveats.forEach { Text("研究边界：$it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Text("当前工作参数", style = MaterialTheme.typography.titleMedium)
+                    Text("计算律制：${config.law.title} · 黄钟基准：%.2f Hz · 宫位：${TraditionalToneEngine.l吕Names[config.gongIndex]}".format(config.huangzhongHz))
+                    OutlinedButton(onClick = { selectedHistoricalId = null }) { Text("返回方案选择") }
+                } else {
+                    Text("历史律制", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    Text("选择一套历史方案，进入独立工作页。已接入计算的方案会立即参与五音与十二律计算；研究档案会保留其研究状态，不虚构尚未复原的算法。",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    rankedSchemes.forEachIndexed { index, scheme ->
+                        val active = context.getSharedPreferences("tone_lab", Context.MODE_PRIVATE)
+                            .getString("active_historical_scheme", HistoricalTuningCatalog.DEFAULT_SCHEME_ID) == scheme.id
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                selectedHistoricalId = scheme.id
+                                context.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit()
+                                    .putString("active_historical_scheme", scheme.id).apply()
+                                when (scheme.id) {
+                                    HistoricalTuningCatalog.DEFAULT_SCHEME_ID -> change(ToneConfig(LawMode.SANFEN))
+                                    "zhu_zaiyu_equal_temperament" -> change(ToneConfig(LawMode.EQUAL))
+                                }
+                            },
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (active) MaterialTheme.colorScheme.secondaryContainer
+                                else MaterialTheme.colorScheme.surfaceVariant
+                            )
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("${index + 1}. ${scheme.name}", modifier = Modifier.weight(1f),
-                                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                if (scheme.id == HistoricalTuningCatalog.DEFAULT_SCHEME_ID) {
-                                    Text("默认入口", color = MaterialTheme.colorScheme.primary,
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${index + 1}. ${scheme.name}", modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(if (active) "当前选中" else "进入 ›", color = MaterialTheme.colorScheme.primary,
                                         style = MaterialTheme.typography.labelSmall)
                                 }
-                            }
-                            Text("${scheme.period} · ${scheme.representative ?: "传统基础方法"}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(scheme.summary, style = MaterialTheme.typography.bodyMedium)
-                            val implementationLabel = when (scheme.implementation) {
-                                HistoricalImplementation.CALCULATION_CORE -> "已接入基础计算核心"
-                                HistoricalImplementation.METADATA_ONLY -> "历史档案 · 尚无计算实现"
-                                HistoricalImplementation.RESEARCH_ONLY -> "研究档案 · 不生成虚构频率"
-                                HistoricalImplementation.NEEDS_VERIFICATION -> "待史料与算法核验"
-                            }
-                            val recognitionLabel = when (scheme.recognition) {
-                                HistoricalRecognition.FOUNDATIONAL -> "基础性影响"
-                                HistoricalRecognition.MAJOR -> "重要历史方案"
-                                HistoricalRecognition.SPECIALIST -> "专业研究方案"
-                                HistoricalRecognition.DEBATED -> "学术解释存在讨论"
-                                HistoricalRecognition.NEEDS_REVIEW -> "待进一步核验"
-                            }
-                            Text("$recognitionLabel · $implementationLabel",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary)
-                            Text("史料线索：${scheme.sourceNotes.joinToString("、")}",
-                                style = MaterialTheme.typography.bodySmall)
-                            scheme.caveats.forEach { note ->
-                                Text("注意：$note", style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${scheme.period} · ${scheme.representative ?: "传统基础方法"}",
+                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(scheme.summary, style = MaterialTheme.typography.bodyMedium)
+                                Text(when (scheme.implementation) {
+                                    HistoricalImplementation.CALCULATION_CORE -> "可运行计算 · 点击后立即生效"
+                                    HistoricalImplementation.METADATA_ONLY -> "历史档案 · 研究工作页"
+                                    HistoricalImplementation.RESEARCH_ONLY -> "考古研究 · 等待实测数据"
+                                    HistoricalImplementation.NEEDS_VERIFICATION -> "待核验 · 暂不生成虚构频率"
+                                }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
+                    Text("排序依据：基础性与历史影响优先，其次为重要历史方案、专业研究与存在讨论的考古复原；不是伪造的精确评分。",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(
-                    "排序说明：优先展示基础性与广泛影响，再列重要历史方案、专业研究和存在争议的考古复原。此排序不是伪造的精确评分。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             } else if (view == "十二律") {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     TraditionalToneEngine.l吕Names.forEachIndexed { index, name ->
@@ -401,6 +432,23 @@ private fun ToneCircle(view: String, names: List<String>) {
             )
         }
     }
+}
+
+private fun loadActiveToneConfig(context: Context): ToneConfig {
+    val prefs = context.getSharedPreferences("tone_lab", Context.MODE_PRIVATE)
+    return ToneConfig(
+        if (prefs.getString("active_law", "SANFEN") == "EQUAL") LawMode.EQUAL else LawMode.SANFEN,
+        prefs.getFloat("active_huangzhong_hz", 256f).coerceIn(220f, 440f),
+        prefs.getInt("active_gong_index", 0).coerceIn(0, 11)
+    )
+}
+
+private fun saveActiveToneConfig(context: Context, config: ToneConfig) {
+    context.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit()
+        .putString("active_law", config.law.name)
+        .putFloat("active_huangzhong_hz", config.huangzhongHz)
+        .putInt("active_gong_index", config.gongIndex)
+        .apply()
 }
 
 private fun loadToneProfiles(context: Context): List<ToneProfile> = try {
