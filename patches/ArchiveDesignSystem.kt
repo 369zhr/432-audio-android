@@ -8,6 +8,15 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 private val JadeDeep = Color(0xFF103A3B)
@@ -21,6 +30,19 @@ private val Vermilion = Color(0xFF9A5145)
 private val Ink = Color(0xFF252B27)
 private val MutedInk = Color(0xFF656B63)
 private val SuccessGreen = Color(0xFF567A61)
+
+// Brand material A: verdigris bronze fused into translucent jade.
+// This is a stone-like, deep material; it is deliberately not cyan glass.
+private val BronzeJadeShadow = Color(0xFF092C2B)
+private val BronzeJadeDeep = Color(0xFF124744)
+private val BronzeJadeCore = Color(0xFF28675A)
+private val BronzeJadeLight = Color(0xFF83A995)
+private val BronzeJadeVein = Color(0xFFB39A68)
+
+// Brand material B: cool cyan liquid glass, kept separate from the jade identity.
+private val CyanGlassDeep = Color(0xFF164C59)
+private val CyanGlassCore = Color(0xFF55B7C2)
+private val CyanGlassLight = Color(0xFFD8F5F2)
 
 private val ArchiveLightColors = lightColorScheme(
     primary = JadeCore,
@@ -94,4 +116,72 @@ object ArchiveStatusColors {
     val Warning = Color(0xFFA97836)
     val Error = Vermilion
     val Bronze = BronzeAccent
+}
+
+
+/**
+ * Signature brand surface: verdigris bronze is embedded in translucent jade.
+ * Use for the brand hero and key music-theory moments, not every card.
+ */
+@Composable
+fun BronzeLiquidJadePanel(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(26.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(BronzeJadeDeep, BronzeJadeCore, BronzeJadeShadow)
+                ),
+                shape
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        BronzeJadeLight.copy(alpha = 0.78f),
+                        BronzeJadeVein.copy(alpha = 0.62f),
+                        BronzeJadeCore.copy(alpha = 0.30f)
+                    )
+                ),
+                shape = shape
+            )
+            .padding(20.dp),
+        content = content
+    )
+}
+
+/** Secondary material: cool cyan liquid glass, never used as a substitute for jade. */
+@Composable
+fun CyanLiquidGlassPanel(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        CyanGlassLight.copy(alpha = 0.94f),
+                        CyanGlassCore.copy(alpha = 0.42f),
+                        CyanGlassDeep.copy(alpha = 0.20f)
+                    )
+                ),
+                shape
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.88f), CyanGlassCore.copy(alpha = 0.42f))
+                ),
+                shape = shape
+            )
+            .padding(18.dp),
+        content = content
+    )
 }
