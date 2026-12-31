@@ -145,7 +145,7 @@ internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpe
                     else ShizukuActivation.activate(context) { }
                 }, contentAlignment=Alignment.Center) {
                 Column(horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.Center) {
-                    Text(if(connectionReady) "✓" else "⏻", color=if(engineEnabled) Color.White else JadeGold,
+                    Text(if(connectionReady) "✓" else "⏻", color=if(connectionReady) Color.White else JadeGold,
                         fontSize=26.sp, fontWeight=FontWeight.Bold)
                     Text(if(connectionReady) "已连接" else "连接", color=Color.White, fontSize=10.sp,
                         fontWeight=FontWeight.SemiBold)
