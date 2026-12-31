@@ -1,0 +1,42 @@
+package com.example.audi432
+
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun WirelessDebuggingGuide() {
+    val context = LocalContext.current
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("无线调试启动", style = MaterialTheme.typography.titleLarge)
+            Text("用于在没有电脑的情况下，通过 Android 无线调试启动 Shizuku。配对本身由 Shizuku 的官方配对流程完成；本页提供入口和逐步说明，不会假装已经自动配对。")
+            Text("操作步骤", style = MaterialTheme.typography.titleMedium)
+            Text("1. 打开系统开发者选项，开启“无线调试”。")
+            Text("2. 打开 Shizuku，选择“通过无线调试启动”。")
+            Text("3. 在 Shizuku 中点“配对”，按系统弹出的配对码和端口完成配对。")
+            Text("4. 配对成功后返回 Shizuku，启动服务；再回到本软件检测授权状态。")
+            Text("注意：配对成功不等于本软件已获得 Shizuku 授权；服务启动、应用授权和音频处理可用性是不同状态。")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    try {
+                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (_: Exception) {
+                        context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }) { Text("打开开发者选项") }
+                OutlinedButton(onClick = {
+                    val launch = context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+                    if (launch != null) context.startActivity(launch)
+                    else context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }) { Text("打开 Shizuku") }
+            }
+        }
+    }
+}
