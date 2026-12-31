@@ -48,6 +48,26 @@ jobs:
           print("Enabled AIDL generation and removed invalid collectAsState import.")
           PY
 
+      - name: Add Traditional Music Lab
+        run: |
+          mkdir -p source/app/src/main/java/com/example/audi432 source/app/src/test/java/com/example/audi432
+          cp patches/TraditionalMusicLab.kt source/app/src/main/java/com/example/audi432/TraditionalMusicLab.kt
+          cp patches/TraditionalToneEngineTest.kt source/app/src/test/java/com/example/audi432/TraditionalToneEngineTest.kt
+          python3 - <<'PY'
+          from pathlib import Path
+          main = Path("source/app/src/main/java/com/example/audi432/MainActivity.kt")
+          text = main.read_text()
+          old = 'Text("全局 A4=432 Hz 变调项目 · Redmi K70 开发原型")'
+          new = 'Text("中华音律实验室 · 音频处理开发版")\n\n        TraditionalMusicLab()'
+          if old not in text:
+              raise SystemExit("Could not find the expected home-screen insertion point; refusing to alter unknown UI.")
+          main.write_text(text.replace(old, new, 1))
+          manifest = Path("source/app/src/main/AndroidManifest.xml")
+          manifest_text = manifest.read_text().replace('android:label="432 Audio"', 'android:label="中华音律实验室"')
+          manifest.write_text(manifest_text)
+          print("Traditional Music Lab and calculation tests installed.")
+          PY
+
       - name: Inspect source files for compiler repair
         run: |
           echo "=== Kotlin files ==="
@@ -103,7 +123,7 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             echo "Build attempt $attempt/3"
-            if gradle --no-daemon :app:assembleDebug; then
+            if gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
