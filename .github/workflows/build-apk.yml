@@ -64,23 +64,23 @@ jobs:
           if old not in text:
               raise SystemExit("Could not find the expected home-screen insertion point; refusing to alter unknown UI.")
           if "WirelessDebuggingGuide()" not in text:
-              text = text.replace("TraditionalMusicLab()", "TraditionalMusicLab()\\n\\n        WirelessDebuggingGuide()", 1)
+              text = text.replace("TraditionalMusicLab()", "TraditionalMusicLab()\n\n        WirelessDebuggingGuide()", 1)
           target = text.find('Text("目标基准频率"')
           if target >= 0:
               start = text.rfind("        Card {", 0, target)
-              end = text.find("\\n        Card {", target)
+              end = text.find("\n        Card {", target)
               if start >= 0 and end > start:
                   text = text[:start] + text[end + 1:]
           for marker in ['Text("本地 WAV 变调播放"', 'Text("音频引擎"']:
               section = text.find(marker)
               if section >= 0:
                   start = text.rfind("        Card {", 0, section)
-                  end = text.find("\\n        Card {", section)
+                  end = text.find("\n        Card {", section)
                   if start >= 0 and end > start:
                       text = text[:start] + text[end + 1:]
           scan = text.find('Text("系统输出音效能力扫描"')
           if scan >= 0:
-              next_section = text.find("OutlinedButton(onClick = {\\n                    frameworkReport", scan)
+              next_section = text.find("OutlinedButton(onClick = {\n                    frameworkReport", scan)
               if next_section > scan:
                   text = text[:scan] + text[next_section:]
           text = text.replace('Text("独立激活器", style = MaterialTheme.typography.titleLarge)', 'Text("独立 Shell 通道", style = MaterialTheme.typography.titleLarge)')
@@ -88,7 +88,7 @@ jobs:
           text = text.replace('Shizuku 激活与音频捕获授权是两项独立权限；激活成功不代表可以捕获所有应用音频。', '此连接只验证并保持 Shizuku Shell 通道，不等于全局音频变调已经启动；系统音频处理仍需单独验证。')
           text = text.replace('Text("授权并执行独立激活检测")', 'Text("连接并保持独立通道")')
           text = text.replace('                }) { Text("连接并保持独立通道") }',
-              '                }) { Text("连接并保持独立通道") }\\n                OutlinedButton(onClick = { ShizukuActivation.stopActivation { activationStatus = it } }) { Text("主动断开") }')
+              '                }) { Text("连接并保持独立通道") }\n                OutlinedButton(onClick = { ShizukuActivation.stopActivation { activationStatus = it } }) { Text("主动断开") }')
           text = text.replace('Text("432 Audio", style = MaterialTheme.typography.headlineLarge)', 'Text("中华音律实验室", style = MaterialTheme.typography.headlineLarge)')
           main.write_text(text)
           manifest = Path("source/app/src/main/AndroidManifest.xml")
