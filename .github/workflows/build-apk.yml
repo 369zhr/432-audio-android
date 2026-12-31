@@ -151,13 +151,12 @@ jobs:
           output_end = text.find('Text(monitor.message, style = MaterialTheme.typography.bodySmall)', output_start)
           if output_start < 0 or output_end < 0:
               raise SystemExit("Could not locate the obsolete DSP output meter; refusing to leave a dead output display.")
-          output_start = text.rfind("\\n", 0, output_start) + 1
-          output_end = text.rfind("\\n", 0, output_end) + 1
-          replacement = '                Text("此页面只观测系统允许捕获的媒体音频，不执行全局变调。", style = MaterialTheme.typography.bodySmall)\\n'
+          output_start = text.rfind("\n", 0, output_start) + 1
+          output_end = text.rfind("\n", 0, output_end) + 1
+          replacement = '                Text("此页面只观测系统允许捕获的媒体音频，不执行全局变调。", style = MaterialTheme.typography.bodySmall)\n'
           text = text[:output_start] + replacement + text[output_end:]
           text = text.replace('"INPUT 是被允许捕获的应用媒体音频主峰；OUTPUT 是应用内 440 Hz 测试音经过 DSP 后的主峰。两者当前是独立测试链路。",',
               '"这里只显示 Android 允许捕获的媒体音频主峰与频谱；受保护或禁止捕获的应用可能没有数据。当前没有全局变调处理。",')
-          main.write_text(text)
           main.write_text(text)
           manifest = Path("source/app/src/main/AndroidManifest.xml")
           manifest_text = manifest.read_text().replace('android:label="432 Audio"', 'android:label="中华音律实验室"')
