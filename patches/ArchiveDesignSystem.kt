@@ -14,6 +14,13 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -90,6 +97,42 @@ private val ArchiveDarkColors = darkColorScheme(
     error = Color(0xFFE2A095)
 )
 
+private val SolidJadeDarkColors = darkColorScheme(
+    primary = Color(0xFFC0D0B8),
+    onPrimary = Color(0xFF203A30),
+    primaryContainer = Color(0xFF496A52),
+    onPrimaryContainer = Color(0xFFF0F1E5),
+    secondary = Color(0xFFD4C39A),
+    onSecondary = Color(0xFF342C1D),
+    secondaryContainer = Color(0xFF5A5038),
+    onSecondaryContainer = Color(0xFFF2EAD7),
+    tertiary = Color(0xFFC49A82),
+    onTertiary = Color(0xFF35241D),
+    background = Color(0xFF182F27),
+    onBackground = Color(0xFFE6E9DC),
+    surface = Color(0xFF294438),
+    onSurface = Color(0xFFE6E9DC),
+    surfaceVariant = Color(0xFF385646),
+    onSurfaceVariant = Color(0xFFC4CEBC),
+    outline = Color(0xFF718875),
+    error = Color(0xFFE2A095)
+)
+
+enum class JadeThemeMode { LIQUID, SOLID }
+
+class JadeThemeController(initial: JadeThemeMode, private val persist: (JadeThemeMode) -> Unit) {
+    var mode by mutableStateOf(initial)
+        private set
+    fun setMode(value: JadeThemeMode) {
+        mode = value
+        persist(value)
+    }
+}
+
+val LocalJadeThemeController = compositionLocalOf<JadeThemeController> {
+    error("JadeThemeController is not provided")
+}
+
 private val ArchiveShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
@@ -100,14 +143,25 @@ private val ArchiveShapes = Shapes(
 
 @Composable
 fun ArchiveTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) ArchiveDarkColors else ArchiveLightColors,
-        shapes = ArchiveShapes,
-        content = content
-    )
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("appearance", 0) }
+    val initialMode = if (prefs.getBoolean("liquid_jade", true)) JadeThemeMode.LIQUID else JadeThemeMode.SOLID
+    val controller = remember {
+        JadeThemeController(initialMode) { mode ->
+            prefs.edit().putBoolean("liquid_jade", mode == JadeThemeMode.LIQUID).apply()
+        }
+    }
+    val colors = when {
+        !darkTheme -> ArchiveLightColors
+        controller.mode == JadeThemeMode.LIQUID -> ArchiveDarkColors
+        else -> SolidJadeDarkColors
+    }
+    CompositionLocalProvider(LocalJadeThemeController provides controller) {
+        MaterialTheme(colorScheme = colors, shapes = ArchiveShapes, content = content)
+    }
 }
 
 object ArchiveStatusColors {
