@@ -72,6 +72,17 @@ internal fun TraditionalMusicLab() {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("中华音律 · 五音十二律", style = MaterialTheme.typography.headlineSmall)
             Text("从黄钟基准出发，观察十二律与宫商角徵羽的关系。这里的频率是可调实验基准下的理论值。", style = MaterialTheme.typography.bodyMedium)
+            val activePitch = ToneSession.currentPitch
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("当前选中音律 · ${activePitch.name}", style = MaterialTheme.typography.titleMedium)
+                        Text(if (ToneSession.pitchSelectionKind == PitchSelectionKind.TWELVE_LU) "十二律选音" else "五音选音",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text("%.3f Hz".format(activePitch.frequencyHz), style = MaterialTheme.typography.headlineSmall)
+                }
+            }
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LawMode.values().forEach { mode ->
@@ -297,25 +308,41 @@ internal fun TraditionalMusicLab() {
             } else if (view == "十二律") {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     TraditionalToneEngine.l吕Names.forEachIndexed { index, name ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${index + 1}. $name")
-                            Text("%.3f Hz".format(TraditionalToneEngine.frequency(lawName, config.huangzhongHz.toDouble(), index)))
+                        val hz = TraditionalToneEngine.frequency(lawName, config.huangzhongHz.toDouble(), index)
+                        val selected = ToneSession.pitchSelectionKind == PitchSelectionKind.TWELVE_LU && ToneSession.selectedLyuIndex == index
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { ToneSession.selectLyu(context, index) },
+                            colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("${index + 1}. $name", fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                                Text("%.3f Hz".format(hz), style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
                 }
             } else {
-                val shown = if (view == "相生")
-                    TraditionalToneEngine.generationOrder(lawName, config.huangzhongHz.toDouble(), config.gongIndex)
-                else tones
-                ToneCircle(view, shown.map { it.first })
+                val shown = if (view == "相生") TraditionalToneEngine.generationOrder(lawName, config.huangzhongHz.toDouble(), config.gongIndex) else tones
+                ToneCircle(view, shown.map { it.first }) { name ->
+                    val index = listOf("宫", "商", "角", "徵", "羽").indexOf(name)
+                    if (index >= 0) ToneSession.selectTone(context, index)
+                }
                 shown.forEach { (name, hz) ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(Modifier.weight(1f)) {
-                            Text(name, style = MaterialTheme.typography.titleMedium)
-                            Text(TraditionalToneEngine.nearestLueName(hz / config.huangzhongHz, lawName) + "律位",
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val toneIndex = listOf("宫", "商", "角", "徵", "羽").indexOf(name)
+                    val selected = ToneSession.pitchSelectionKind == PitchSelectionKind.FIVE_TONE && ToneSession.selectedToneIndex == toneIndex
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { if (toneIndex >= 0) ToneSession.selectTone(context, toneIndex) },
+                        colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text(name, style = MaterialTheme.typography.titleMedium)
+                                Text(TraditionalToneEngine.nearestLueName(hz / config.huangzhongHz, lawName) + "律位", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text("%.3f Hz".format(hz), style = MaterialTheme.typography.bodyMedium)
                         }
-                        Text("%.3f Hz".format(hz), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 Text(
@@ -404,7 +431,7 @@ internal fun TraditionalMusicLab() {
 }
 
 @Composable
-private fun ToneCircle(view: String, names: List<String>) {
+private fun ToneCircle(view: String, names: List<String>, onToneClick: (String) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth().height(220.dp)) {
         val centerX = maxWidth / 2f
         val centerY = maxHeight / 2f
@@ -432,7 +459,7 @@ private fun ToneCircle(view: String, names: List<String>) {
                 modifier = Modifier.offset(
                     x = centerX + radius * cos(angle).toFloat() - 13.dp,
                     y = centerY + radius * sin(angle).toFloat() - 13.dp
-                ),
+                ).clickable { onToneClick(name) },
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.labelLarge
