@@ -30,4 +30,37 @@ class TraditionalToneEngineTest {
         assertEquals(listOf("宫", "商", "角", "徵", "羽"), scale.map { it.first })
         assertEquals(listOf("宫", "徵", "商", "羽", "角"), generation.map { it.first })
     }
+
+    @Test fun historicalCatalogHasUniqueIdsAndAnExplicitDefault() {
+        val catalog = HistoricalTuningCatalog.schemes
+        assertTrue(catalog.size >= 9)
+        assertEquals(catalog.size, catalog.map { it.id }.toSet().size)
+        assertEquals(
+            HistoricalTuningCatalog.DEFAULT_SCHEME_ID,
+            HistoricalTuningCatalog.defaultScheme().id
+        )
+        assertEquals("三分损益十二律", HistoricalTuningCatalog.defaultScheme().name)
+    }
+
+    @Test fun archiveOnlyEntriesAreNotAdvertisedAsExecutableAlgorithms() {
+        val archiveOnly = HistoricalTuningCatalog.schemes.filter {
+            it.implementation == HistoricalImplementation.METADATA_ONLY ||
+                it.implementation == HistoricalImplementation.RESEARCH_ONLY ||
+                it.implementation == HistoricalImplementation.NEEDS_VERIFICATION
+        }
+        assertTrue(archiveOnly.isNotEmpty())
+        assertTrue(archiveOnly.none { it.implementation == HistoricalImplementation.CALCULATION_CORE })
+    }
+
+    @Test fun equalTemperamentAndSanfenAreTheOnlyInitialCalculationCoreEntries() {
+        val executableIds = HistoricalTuningCatalog.schemes
+            .filter { it.implementation == HistoricalImplementation.CALCULATION_CORE }
+            .map { it.id }
+            .toSet()
+        assertEquals(
+            setOf("sanfen_twelve_lu", "zhu_zaiyu_equal_temperament"),
+            executableIds
+        )
+    }
+
 }
