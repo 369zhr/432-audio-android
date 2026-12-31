@@ -22,6 +22,14 @@ internal object ToneSession {
         private set
     var selectedToneIndex by mutableIntStateOf(0)
         private set
+    var selectedLyuIndex by mutableIntStateOf(0)
+        private set
+    var pitchSelectionKind by mutableStateOf(PitchSelectionKind.FIVE_TONE)
+        private set
+
+    val currentPitch: TuningPitch
+        get() = TuningEngine.selectedPitch(config, pitchSelectionKind,
+            if (pitchSelectionKind == PitchSelectionKind.FIVE_TONE) selectedToneIndex else selectedLyuIndex)
     var activeHistoricalSchemeId by mutableStateOf(HistoricalTuningCatalog.DEFAULT_SCHEME_ID)
         private set
 
@@ -37,6 +45,10 @@ internal object ToneSession {
             gongIndex = prefs.getInt("active_gong_index", 0).coerceIn(0, 11)
         )
         selectedToneIndex = prefs.getInt("selected_tone_index", 0).coerceIn(0, 4)
+        selectedLyuIndex = prefs.getInt("selected_lyu_index", 0).coerceIn(0, 11)
+        pitchSelectionKind = runCatching {
+            PitchSelectionKind.valueOf(prefs.getString("pitch_selection_kind", "FIVE_TONE") ?: "FIVE_TONE")
+        }.getOrDefault(PitchSelectionKind.FIVE_TONE)
         activeHistoricalSchemeId = prefs.getString(
             "active_historical_scheme", HistoricalTuningCatalog.DEFAULT_SCHEME_ID
         ) ?: HistoricalTuningCatalog.DEFAULT_SCHEME_ID
@@ -54,8 +66,19 @@ internal object ToneSession {
 
     fun selectTone(context: Context, index: Int) {
         selectedToneIndex = index.coerceIn(0, 4)
+        pitchSelectionKind = PitchSelectionKind.FIVE_TONE
         context.applicationContext.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit()
             .putInt("selected_tone_index", selectedToneIndex)
+            .putString("pitch_selection_kind", pitchSelectionKind.name)
+            .apply()
+    }
+
+    fun selectLyu(context: Context, index: Int) {
+        selectedLyuIndex = index.coerceIn(0, 11)
+        pitchSelectionKind = PitchSelectionKind.TWELVE_LU
+        context.applicationContext.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit()
+            .putInt("selected_lyu_index", selectedLyuIndex)
+            .putString("pitch_selection_kind", pitchSelectionKind.name)
             .apply()
     }
 
