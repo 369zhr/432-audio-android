@@ -295,11 +295,11 @@ internal fun TraditionalMusicLab() {
                                 if (scheme.implementation == HistoricalImplementation.CALCULATION_CORE) {
                                     when (scheme.id) {
                                         HistoricalTuningCatalog.DEFAULT_SCHEME_ID -> {
-                                            change(ToneConfig(LawMode.SANFEN))
+                                            resetLaw(LawMode.SANFEN)
                                             ToneSession.setHistoricalScheme(context, scheme.id)
                                         }
                                         "zhu_zaiyu_equal_temperament" -> {
-                                            change(ToneConfig(LawMode.EQUAL))
+                                            resetLaw(LawMode.EQUAL)
                                             ToneSession.setHistoricalScheme(context, scheme.id)
                                         }
                                     }
