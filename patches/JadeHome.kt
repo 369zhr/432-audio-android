@@ -128,7 +128,7 @@ internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpe
                     .border(if(liquid) 1.5.dp else 1.dp,
                         Brush.linearGradient(listOf(jadeLight,textGold.copy(alpha=.55f),JadeCore)),CircleShape)
                     .clickable { ToneSession.selectTone(context, i) }, contentAlignment=Alignment.Center) {
-                    Text(name,color=if(selectedToneIndex==i) Color.White else textGold,
+                    Text(name,color=if(selectedPitchKind == PitchSelectionKind.FIVE_TONE && selectedToneIndex==i) Color.White else textGold,
                         fontSize=22.sp,fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false)
                 }
             }
