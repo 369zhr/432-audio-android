@@ -1,0 +1,272 @@
+package com.example.audi432
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.ln
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+private enum class LawMode(val title: String) {
+    SANFEN("三分损益律"), EQUAL("十二平均律")
+}
+
+private data class ToneConfig(
+    val law: LawMode = LawMode.SANFEN,
+    val huangzhongHz: Float = 256f,
+    val gongIndex: Int = 0
+)
+
+private data class ToneProfile(
+    val name: String,
+    val config: ToneConfig
+)
+
+/** Twelve-tone calculations. The 256 Hz Huangzhong value is an adjustable experiment anchor,
+ * not a claim that historical Huangzhong had one universally agreed absolute frequency. */
+internal object TraditionalToneEngine {
+    val l吕Names = listOf("黄钟", "大吕", "太簇", "夹钟", "姑洗", "仲吕", "蕤宾", "林钟", "夷则", "南吕", "无射", "应钟")
+    private val pentatonicOffsets = listOf(0, 2, 4, 7, 9)
+
+    fun ratios(law: String): List<Double> {
+        if (law == "十二平均律") return (0..11).map { 2.0.pow(it / 12.0) }
+        val byPitchClass = DoubleArray(12)
+        for (fifth in 0..11) {
+            var ratio = 1.5.pow(fifth)
+            while (ratio >= 2.0) ratio /= 2.0
+            while (ratio < 1.0) ratio *= 2.0
+            val pitchClass = (12.0 * ln(ratio) / ln(2.0)).roundToInt() % 12
+            byPitchClass[pitchClass] = ratio
+        }
+        return byPitchClass.toList()
+    }
+
+    fun frequency(law: String, huangzhongHz: Double, lüIndex: Int): Double =
+        huangzhongHz * ratios(law)[lüIndex.coerceIn(0, 11)]
+
+    fun pentatonic(law: String, huangzhongHz: Double, gongIndex: Int): List<Pair<String, Double>> {
+        val scale = ratios(law)
+        return listOf("宫", "商", "角", "徵", "羽").mapIndexed { i, name ->
+            val index = (gongIndex + pentatonicOffsets[i]) % 12
+            name to (huangzhongHz * scale[index])
+        }
+    }
+
+    fun generationOrder(law: String, huangzhongHz: Double, gongIndex: Int): List<Pair<String, Double>> {
+        // 五度相生次序：宫→徵→商→羽→角；与宫商角徵羽的音阶排列分开呈现。
+        val scale = ratios(law)
+        val offsets = listOf(0, 7, 2, 9, 4)
+        val names = listOf("宫", "徵", "商", "羽", "角")
+        return names.mapIndexed { i, name ->
+            name to (huangzhongHz * scale[(gongIndex + offsets[i]) % 12])
+        }
+    }
+}
+
+@Composable
+internal fun TraditionalMusicLab() {
+    var config by remember { mutableStateOf(ToneConfig()) }
+    val undo = remember { mutableStateListOf<ToneConfig>() }
+    var view by remember { mutableStateOf("五音") }
+    var showSave by remember { mutableStateOf(false) }
+    var profileName by remember { mutableStateOf("") }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val profiles = remember { mutableStateListOf<ToneProfile>().apply { addAll(loadToneProfiles(context)) } }
+    val lawName = config.law.title
+    val lüRatios = remember(config.law) { TraditionalToneEngine.ratios(lawName) }
+    val tones = remember(config) { TraditionalToneEngine.pentatonic(lawName, config.huangzhongHz.toDouble(), config.gongIndex) }
+    fun change(next: ToneConfig) {
+        undo.add(config)
+        if (undo.size > 30) undo.removeAt(0)
+        config = next
+    }
+
+    Card {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("中华音律 · 五音十二律", style = MaterialTheme.typography.headlineSmall)
+            Text("从黄钟基准出发，观察十二律与宫商角徵羽的关系。这里的频率是可调实验基准下的理论值。", style = MaterialTheme.typography.bodyMedium)
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LawMode.values().forEach { mode ->
+                    val selected = config.law == mode
+                    if (selected) Button(onClick = { change(ToneConfig(mode)) }) { Text(mode.title) }
+                    else OutlinedButton(onClick = { change(ToneConfig(mode)) }) { Text(mode.title) }
+                }
+            }
+            Text(
+                if (config.law == LawMode.SANFEN)
+                    "三分损益：以纯五度关系逐律相生，再作八度归一化。十二律循环存在音差，不会与十二平均律完全重合。"
+                else
+                    "十二平均律：将一个八度等分为十二个相等半音，每相邻两律的频率比均为 2^(1/12)。"
+            , style = MaterialTheme.typography.bodySmall)
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("黄钟基准", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text("%.2f Hz".format(config.huangzhongHz), style = MaterialTheme.typography.titleMedium)
+            }
+            Slider(
+                value = config.huangzhongHz,
+                onValueChange = { change(config.copy(huangzhongHz = it)) },
+                valueRange = 220f..440f
+            )
+            Text("这是可调的实验锚点，不代表古代黄钟存在唯一公认的现代绝对频率。", style = MaterialTheme.typography.bodySmall)
+
+            Text("选择宫音所对应的律位", style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TraditionalToneEngine.l吕Names.forEachIndexed { index, name ->
+                    if (index == config.gongIndex) Button(onClick = { change(config.copy(gongIndex = index)) }) { Text(name) }
+                    else OutlinedButton(onClick = { change(config.copy(gongIndex = index)) }) { Text(name) }
+                }
+            }
+            Text("当前宫位：${TraditionalToneEngine.l吕Names[config.gongIndex]}", style = MaterialTheme.typography.bodySmall)
+
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("五音", "相生", "十二律").forEach { item ->
+                    if (view == item) Button(onClick = { view = item }) { Text(item) }
+                    else OutlinedButton(onClick = { view = item }) { Text(item) }
+                }
+            }
+            if (view == "十二律") {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    TraditionalToneEngine.l吕Names.forEachIndexed { index, name ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("${index + 1}. $name")
+                            Text("%.3f Hz".format(TraditionalToneEngine.frequency(lawName, config.huangzhongHz.toDouble(), index)))
+                        }
+                    }
+                }
+            } else {
+                val shown = if (view == "相生")
+                    TraditionalToneEngine.generationOrder(lawName, config.huangzhongHz.toDouble(), config.gongIndex)
+                else tones
+                ToneCircle(view, shown.map { it.first })
+                shown.forEach { (name, hz) ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(name, style = MaterialTheme.typography.titleMedium)
+                        Text("%.3f Hz".format(hz), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                Text(
+                    if (view == "相生") "相生路径：宫 → 徵 → 商 → 羽 → 角 → 宫"
+                    else "音阶排列：宫 → 商 → 角 → 徵 → 羽",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { if (undo.isNotEmpty()) config = undo.removeAt(undo.lastIndex) }, enabled = undo.isNotEmpty()) {
+                    Text("恢复上一步")
+                }
+                OutlinedButton(onClick = { showSave = true }) { Text("保存个性方案") }
+            }
+            if (profiles.isNotEmpty()) {
+                Divider()
+                Text("我的个性方案", style = MaterialTheme.typography.titleMedium)
+                profiles.forEachIndexed { index, profile ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(profile.name, style = MaterialTheme.typography.bodyLarge)
+                            Text("${profile.config.law.title} · 黄钟 %.1f Hz · 宫位 %s".format(
+                                profile.config.huangzhongHz, TraditionalToneEngine.l吕Names[profile.config.gongIndex]
+                            ), style = MaterialTheme.typography.bodySmall)
+                        }
+                        TextButton(onClick = { change(profile.config) }) { Text("使用") }
+                        TextButton(onClick = {
+                            profiles.removeAt(index)
+                            saveToneProfiles(context, profiles)
+                        }) { Text("删除") }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showSave) {
+        AlertDialog(
+            onDismissRequest = { showSave = false },
+            title = { Text("保存个性方案") },
+            text = {
+                OutlinedTextField(value = profileName, onValueChange = { profileName = it }, label = { Text("方案名称") }, singleLine = true)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val name = profileName.trim()
+                    if (name.isNotEmpty()) {
+                        profiles.add(ToneProfile(name, config))
+                        saveToneProfiles(context, profiles)
+                        profileName = ""
+                        showSave = false
+                    }
+                }) { Text("保存") }
+            },
+            dismissButton = { TextButton(onClick = { showSave = false }) { Text("取消") } }
+        )
+    }
+}
+
+@Composable
+private fun ToneCircle(view: String, names: List<String>) {
+    Canvas(Modifier.fillMaxWidth().height(220.dp)) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val radius = size.minDimension * 0.36f
+        val points = names.indices.map { index ->
+            val angle = -PI / 2.0 + 2.0 * PI * index / names.size
+            Offset(center.x + cos(angle).toFloat() * radius, center.y + sin(angle).toFloat() * radius)
+        }
+        if (view == "相生") {
+            points.indices.forEach { i ->
+                drawLine(Color(0xFFB17A3D), points[i], points[(i + 1) % points.size], strokeWidth = 3.dp.toPx())
+            }
+        } else {
+            for (i in 0 until points.size) {
+                drawLine(Color(0xFFB7A58B), points[i], points[(i + 2) % points.size], strokeWidth = 1.5.dp.toPx())
+            }
+        }
+        points.forEach { point ->
+            drawCircle(Color(0xFF9B6B3B), radius = 13.dp.toPx(), center = point)
+        }
+    }
+}
+
+private fun loadToneProfiles(context: Context): List<ToneProfile> = try {
+    val array = JSONArray(context.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).getString("profiles", "[]"))
+    (0 until array.length()).map { i ->
+        val item = array.getJSONObject(i)
+        ToneProfile(
+            item.getString("name"),
+            ToneConfig(
+                if (item.optString("law") == "EQUAL") LawMode.EQUAL else LawMode.SANFEN,
+                item.optDouble("hz", 256.0).toFloat(),
+                item.optInt("gong", 0).coerceIn(0, 11)
+            )
+        )
+    }
+} catch (_: Exception) { emptyList() }
+
+private fun saveToneProfiles(context: Context, profiles: List<ToneProfile>) {
+    val array = JSONArray()
+    profiles.forEach { profile ->
+        array.put(JSONObject().apply {
+            put("name", profile.name)
+            put("law", profile.config.law.name)
+            put("hz", profile.config.huangzhongHz.toDouble())
+            put("gong", profile.config.gongIndex)
+        })
+    }
+    context.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit().putString("profiles", array.toString()).apply()
+}
