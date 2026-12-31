@@ -83,6 +83,9 @@ jobs:
               next_section = text.find("OutlinedButton(onClick = {\\n                    frameworkReport", scan)
               if next_section > scan:
                   text = text[:scan] + text[next_section:]
+          text = text.replace('Text("独立激活器", style = MaterialTheme.typography.titleLarge)', 'Text("独立 Shell 通道", style = MaterialTheme.typography.titleLarge)')
+          text = text.replace('Text("激活桥接：$activationStatus")', 'Text("Shell 通道：$activationStatus")')
+          text = text.replace('Shizuku 激活与音频捕获授权是两项独立权限；激活成功不代表可以捕获所有应用音频。', '此连接只验证并保持 Shizuku Shell 通道，不等于全局音频变调已经启动；系统音频处理仍需单独验证。')
           text = text.replace('Text("授权并执行独立激活检测")', 'Text("连接并保持独立通道")')
           text = text.replace('                }) { Text("连接并保持独立通道") }',
               '                }) { Text("连接并保持独立通道") }\\n                OutlinedButton(onClick = { ShizukuActivation.stopActivation { activationStatus = it } }) { Text("主动断开") }')
