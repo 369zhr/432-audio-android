@@ -23,6 +23,19 @@ jobs:
           unzip -q 432-audio-android-k70-cloudbuild-fixed.zip -d source
           test -f source/app/build.gradle.kts
 
+      - name: Inspect source files for compiler repair
+        run: |
+          echo "=== Kotlin files ==="
+          find source/app/src/main -type f | sort
+          echo "=== ActivationUserService.kt ==="
+          sed -n '1,220p' source/app/src/main/java/com/example/audi432/ActivationUserService.kt || true
+          echo "=== ShizukuActivation.kt ==="
+          sed -n '1,220p' source/app/src/main/java/com/example/audi432/ShizukuActivation.kt || true
+          echo "=== MainActivity.kt ==="
+          sed -n '1,100p' source/app/src/main/java/com/example/audi432/MainActivity.kt || true
+          echo "=== app/build.gradle.kts ==="
+          sed -n '1,220p' source/app/build.gradle.kts || true
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
