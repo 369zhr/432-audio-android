@@ -59,6 +59,7 @@ jobs:
           mkdir -p source/app/src/main/java/com/example/audi432 source/app/src/test/java/com/example/audi432
           cp patches/TraditionalMusicLab.kt source/app/src/main/java/com/example/audi432/TraditionalMusicLab.kt
           cp patches/AppSessionState.kt source/app/src/main/java/com/example/audi432/AppSessionState.kt
+          cp patches/TuningEngine.kt source/app/src/main/java/com/example/audi432/TuningEngine.kt
           cp patches/HistoricalTuningCatalog.kt source/app/src/main/java/com/example/audi432/HistoricalTuningCatalog.kt
           cp patches/AppShell.kt source/app/src/main/java/com/example/audi432/AppShell.kt
           cp patches/JadeHome.kt source/app/src/main/java/com/example/audi432/JadeHome.kt
@@ -207,6 +208,10 @@ jobs:
           sed -n '1,240p' source/app/build.gradle.kts
           echo "=== Frequency detector references ==="
           grep -RniE 'frequency|zero.cross|fft|pitch|SoundTouch|FetchContent|ExternalProject' source/app/src/main/java source/app/src/main/cpp 2>/dev/null | head -240 || true
+
+      - name: Run tuning engine unit tests
+        working-directory: source
+        run: gradle --no-daemon :app:testDebugUnitTest
 
       - name: Build APK (retry transient dependency downloads)
         working-directory: source

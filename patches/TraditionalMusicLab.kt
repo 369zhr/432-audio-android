@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -31,62 +32,18 @@ private data class ToneProfile(
     val config: ToneConfig
 )
 
-/** Twelve-tone calculations. The 256 Hz Huangzhong value is an adjustable experiment anchor,
- * not a claim that historical Huangzhong had one universally agreed absolute frequency. */
+/** Compatibility facade. All calculations live in TuningEngine. */
 internal object TraditionalToneEngine {
-    val l吕Names = listOf("黄钟", "大吕", "太簇", "夹钟", "姑洗", "仲吕", "蕤宾", "林钟", "夷则", "南吕", "无射", "应钟")
-    private val pentatonicRatios = listOf(1.0, 9.0 / 8.0, 81.0 / 64.0, 3.0 / 2.0, 27.0 / 16.0)
-    private val generationRatios = listOf(1.0, 3.0 / 2.0, 9.0 / 8.0, 27.0 / 16.0, 81.0 / 64.0)
-    private val generationNames = listOf("黄钟", "林钟", "太簇", "南吕", "姑洗", "应钟", "蕤宾", "大吕", "夷则", "夹钟", "无射", "仲吕")
-
-    fun ratios(law: String): List<Double> {
-        if (law == "十二平均律") return (0..11).map { 2.0.pow(it / 12.0) }
-        fun octave(input: Double): Double {
-            var value = input
-            while (value >= 2.0) value /= 2.0
-            while (value < 1.0) value *= 2.0
-            return value
-        }
-        val generated = generationNames.mapIndexed { index, name ->
-            name to octave(1.5.pow(index.toDouble()))
-        }.toMap()
-        return l吕Names.map { generated[it] ?: 1.0 }
-    }
-
+    val l吕Names: List<String> get() = TuningEngine.luNames
+    private fun mode(law: String) = if (law == "十二平均律") LawMode.EQUAL else LawMode.SANFEN
+    fun ratios(law: String): List<Double> = TuningEngine.ratios(mode(law))
     fun frequency(law: String, huangzhongHz: Double, lüIndex: Int): Double =
         huangzhongHz * ratios(law)[lüIndex.coerceIn(0, 11)]
-
-    private fun octaveRatio(input: Double): Double {
-        var value = input
-        while (value >= 2.0) value /= 2.0
-        while (value < 1.0) value *= 2.0
-        return value
-    }
-
-    fun nearestLueName(ratio: Double, law: String): String {
-        val values = ratios(law)
-        val index = values.indices.minByOrNull {
-            kotlin.math.abs(1200.0 * ln(octaveRatio(ratio) / values[it]) / ln(2.0))
-        } ?: 0
-        return l吕Names[index]
-    }
-
-    fun pentatonic(law: String, huangzhongHz: Double, gongIndex: Int): List<Pair<String, Double>> {
-        val base = ratios(law)[gongIndex.coerceIn(0, 11)]
-        val names = listOf("宫", "商", "角", "徵", "羽")
-        return names.mapIndexed { i, name ->
-            val interval = if (law == "十二平均律") 2.0.pow(listOf(0, 2, 4, 7, 9)[i] / 12.0) else pentatonicRatios[i]
-            val absolute = octaveRatio(base * interval)
-            name to (huangzhongHz * absolute)
-        }
-    }
-
-    fun generationOrder(law: String, huangzhongHz: Double, gongIndex: Int): List<Pair<String, Double>> {
-        val base = ratios(law)[gongIndex.coerceIn(0, 11)]
-        val names = listOf("宫", "徵", "商", "羽", "角")
-        val intervals = if (law == "十二平均律") listOf(0, 7, 2, 9, 4).map { 2.0.pow(it / 12.0) } else generationRatios
-        return names.mapIndexed { i, name -> name to (huangzhongHz * octaveRatio(base * intervals[i])) }
-    }
+    fun nearestLueName(ratio: Double, law: String): String = TuningEngine.nearestLuName(ratio, mode(law))
+    fun pentatonic(law: String, huangzhongHz: Double, gongIndex: Int): List<Pair<String, Double>> =
+        TuningEngine.pentatonic(ToneConfig(mode(law), huangzhongHz.toFloat(), gongIndex)).map { it.name to it.frequencyHz }
+    fun generationOrder(law: String, huangzhongHz: Double, gongIndex: Int): List<Pair<String, Double>> =
+        TuningEngine.generationOrder(ToneConfig(mode(law), huangzhongHz.toFloat(), gongIndex)).map { it.name to it.frequencyHz }
 }
 
 @Composable
@@ -116,6 +73,17 @@ internal fun TraditionalMusicLab() {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("中华音律 · 五音十二律", style = MaterialTheme.typography.headlineSmall)
             Text("从黄钟基准出发，观察十二律与宫商角徵羽的关系。这里的频率是可调实验基准下的理论值。", style = MaterialTheme.typography.bodyMedium)
+            val activePitch = ToneSession.currentPitch
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("当前选中音律 · ${activePitch.name}", style = MaterialTheme.typography.titleMedium)
+                        Text(if (ToneSession.pitchSelectionKind == PitchSelectionKind.TWELVE_LU) "十二律选音" else "五音选音",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text("%.3f Hz".format(activePitch.frequencyHz), style = MaterialTheme.typography.headlineSmall)
+                }
+            }
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LawMode.values().forEach { mode ->
@@ -305,10 +273,17 @@ internal fun TraditionalMusicLab() {
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
                                 selectedHistoricalId = scheme.id
-                                ToneSession.setHistoricalScheme(context, scheme.id)
-                                when (scheme.id) {
-                                    HistoricalTuningCatalog.DEFAULT_SCHEME_ID -> change(ToneConfig(LawMode.SANFEN))
-                                    "zhu_zaiyu_equal_temperament" -> change(ToneConfig(LawMode.EQUAL))
+                                if (scheme.implementation == HistoricalImplementation.CALCULATION_CORE) {
+                                    when (scheme.id) {
+                                        HistoricalTuningCatalog.DEFAULT_SCHEME_ID -> {
+                                            change(ToneConfig(LawMode.SANFEN))
+                                            ToneSession.setHistoricalScheme(context, scheme.id)
+                                        }
+                                        "zhu_zaiyu_equal_temperament" -> {
+                                            change(ToneConfig(LawMode.EQUAL))
+                                            ToneSession.setHistoricalScheme(context, scheme.id)
+                                        }
+                                    }
                                 }
                             },
                             colors = CardDefaults.cardColors(
@@ -320,7 +295,7 @@ internal fun TraditionalMusicLab() {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("${index + 1}. ${scheme.name}", modifier = Modifier.weight(1f),
                                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                    Text(if (active) "当前选中" else "进入 ›", color = MaterialTheme.colorScheme.primary,
+                                    Text(if (active) "当前计算" else "查看档案 ›", color = MaterialTheme.colorScheme.primary,
                                         style = MaterialTheme.typography.labelSmall)
                                 }
                                 Text("${scheme.period} · ${scheme.representative ?: "传统基础方法"}",
@@ -341,25 +316,41 @@ internal fun TraditionalMusicLab() {
             } else if (view == "十二律") {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     TraditionalToneEngine.l吕Names.forEachIndexed { index, name ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${index + 1}. $name")
-                            Text("%.3f Hz".format(TraditionalToneEngine.frequency(lawName, config.huangzhongHz.toDouble(), index)))
+                        val hz = TraditionalToneEngine.frequency(lawName, config.huangzhongHz.toDouble(), index)
+                        val selected = ToneSession.pitchSelectionKind == PitchSelectionKind.TWELVE_LU && ToneSession.selectedLyuIndex == index
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { ToneSession.selectLyu(context, index) },
+                            colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("${index + 1}. $name", fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                                Text("%.3f Hz".format(hz), style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
                 }
             } else {
-                val shown = if (view == "相生")
-                    TraditionalToneEngine.generationOrder(lawName, config.huangzhongHz.toDouble(), config.gongIndex)
-                else tones
-                ToneCircle(view, shown.map { it.first })
+                val shown = if (view == "相生") TraditionalToneEngine.generationOrder(lawName, config.huangzhongHz.toDouble(), config.gongIndex) else tones
+                ToneCircle(view, shown.map { it.first }) { name ->
+                    val index = listOf("宫", "商", "角", "徵", "羽").indexOf(name)
+                    if (index >= 0) ToneSession.selectTone(context, index)
+                }
                 shown.forEach { (name, hz) ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(Modifier.weight(1f)) {
-                            Text(name, style = MaterialTheme.typography.titleMedium)
-                            Text(TraditionalToneEngine.nearestLueName(hz / config.huangzhongHz, lawName) + "律位",
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val toneIndex = listOf("宫", "商", "角", "徵", "羽").indexOf(name)
+                    val selected = ToneSession.pitchSelectionKind == PitchSelectionKind.FIVE_TONE && ToneSession.selectedToneIndex == toneIndex
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { if (toneIndex >= 0) ToneSession.selectTone(context, toneIndex) },
+                        colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text(name, style = MaterialTheme.typography.titleMedium)
+                                Text(TraditionalToneEngine.nearestLueName(hz / config.huangzhongHz, lawName) + "律位", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text("%.3f Hz".format(hz), style = MaterialTheme.typography.bodyMedium)
                         }
-                        Text("%.3f Hz".format(hz), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 Text(
@@ -448,7 +439,7 @@ internal fun TraditionalMusicLab() {
 }
 
 @Composable
-private fun ToneCircle(view: String, names: List<String>) {
+private fun ToneCircle(view: String, names: List<String>, onToneClick: (String) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth().height(220.dp)) {
         val centerX = maxWidth / 2f
         val centerY = maxHeight / 2f
@@ -476,7 +467,7 @@ private fun ToneCircle(view: String, names: List<String>) {
                 modifier = Modifier.offset(
                     x = centerX + radius * cos(angle).toFloat() - 13.dp,
                     y = centerY + radius * sin(angle).toFloat() - 13.dp
-                ),
+                ).clickable { onToneClick(name) },
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.labelLarge

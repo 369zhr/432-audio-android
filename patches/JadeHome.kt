@@ -41,10 +41,8 @@ internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpe
     ToneSession.initialize(context)
     val config = ToneSession.config
     val selectedToneIndex = ToneSession.selectedToneIndex
-    val toneValues = remember(config) {
-        TraditionalToneEngine.pentatonic(config.law.title, config.huangzhongHz.toDouble(), config.gongIndex)
-    }
-    val selectedTone = toneValues[selectedToneIndex.coerceIn(0, toneValues.lastIndex)]
+    val selectedPitchKind = ToneSession.pitchSelectionKind
+    val selectedTone = ToneSession.currentPitch
     val connectionReady = ShizukuActivation.connectionReady
     val themeController = LocalJadeThemeController.current
     val liquid = themeController.mode == JadeThemeMode.LIQUID
@@ -130,7 +128,7 @@ internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpe
                     .border(if(liquid) 1.5.dp else 1.dp,
                         Brush.linearGradient(listOf(jadeLight,textGold.copy(alpha=.55f),JadeCore)),CircleShape)
                     .clickable { ToneSession.selectTone(context, i) }, contentAlignment=Alignment.Center) {
-                    Text(name,color=if(selectedToneIndex==i) Color.White else textGold,
+                    Text(name,color=if(selectedPitchKind == PitchSelectionKind.FIVE_TONE && selectedToneIndex==i) Color.White else textGold,
                         fontSize=22.sp,fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false)
                 }
             }
@@ -166,9 +164,9 @@ internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpe
             Text("♆",color=textGold,fontSize=27.sp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("当前选音 · ${selectedTone.first}",color=jadeLight,fontSize=12.sp)
-                Text("%.2f Hz".format(selectedTone.second),color=textGold,fontSize=21.sp,fontWeight=FontWeight.Medium)
-                Text("${TraditionalToneEngine.nearestLueName(selectedTone.second / config.huangzhongHz, config.law.title)}律位",
+                Text("当前选音 · ${selectedTone.name}",color=jadeLight,fontSize=12.sp)
+                Text("%.2f Hz".format(selectedTone.frequencyHz),color=textGold,fontSize=21.sp,fontWeight=FontWeight.Medium)
+                Text("${selectedTone.lawName}律位",
                     color=jadeLight,fontSize=10.sp)
             }
             Box(Modifier.width(1.dp).height(42.dp).background(jadeLight.copy(alpha=.3f)))
