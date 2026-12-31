@@ -41,40 +41,57 @@ private data class ToneProfile(
  * not a claim that historical Huangzhong had one universally agreed absolute frequency. */
 internal object TraditionalToneEngine {
     val l吕Names = listOf("黄钟", "大吕", "太簇", "夹钟", "姑洗", "仲吕", "蕤宾", "林钟", "夷则", "南吕", "无射", "应钟")
-    private val pentatonicOffsets = listOf(0, 2, 4, 7, 9)
+    private val pentatonicRatios = listOf(1.0, 9.0 / 8.0, 81.0 / 64.0, 3.0 / 2.0, 27.0 / 16.0)
+    private val generationRatios = listOf(1.0, 3.0 / 2.0, 9.0 / 8.0, 27.0 / 16.0, 81.0 / 64.0)
+    private val generationNames = listOf("黄钟", "林钟", "太簇", "南吕", "姑洗", "应钟", "蕤宾", "大吕", "夷则", "夹钟", "无射", "仲吕")
 
     fun ratios(law: String): List<Double> {
         if (law == "十二平均律") return (0..11).map { 2.0.pow(it / 12.0) }
-        val byPitchClass = DoubleArray(12)
-        for (fifth in 0..11) {
-            var ratio = 1.5.pow(fifth)
-            while (ratio >= 2.0) ratio /= 2.0
-            while (ratio < 1.0) ratio *= 2.0
-            val pitchClass = (12.0 * ln(ratio) / ln(2.0)).roundToInt() % 12
-            byPitchClass[pitchClass] = ratio
+        fun octave(input: Double): Double {
+            var value = input
+            while (value >= 2.0) value /= 2.0
+            while (value < 1.0) value *= 2.0
+            return value
         }
-        return byPitchClass.toList()
+        val generated = generationNames.mapIndexed { index, name ->
+            name to octave(1.5.pow(index.toDouble()))
+        }.toMap()
+        return l吕Names.map { generated[it] ?: 1.0 }
     }
 
     fun frequency(law: String, huangzhongHz: Double, lüIndex: Int): Double =
         huangzhongHz * ratios(law)[lüIndex.coerceIn(0, 11)]
 
+    private fun octaveRatio(input: Double): Double {
+        var value = input
+        while (value >= 2.0) value /= 2.0
+        while (value < 1.0) value *= 2.0
+        return value
+    }
+
+    private fun nearestLue(ratio: Double, law: String): String {
+        val values = ratios(law)
+        val index = values.indices.minByOrNull {
+            kotlin.math.abs(1200.0 * ln(octaveRatio(ratio) / values[it]) / ln(2.0))
+        } ?: 0
+        return l吕Names[index]
+    }
+
     fun pentatonic(law: String, huangzhongHz: Double, gongIndex: Int): List<Pair<String, Double>> {
-        val scale = ratios(law)
-        return listOf("宫", "商", "角", "徵", "羽").mapIndexed { i, name ->
-            val index = (gongIndex + pentatonicOffsets[i]) % 12
-            name to (huangzhongHz * scale[index])
+        val base = ratios(law)[gongIndex.coerceIn(0, 11)]
+        val names = listOf("宫", "商", "角", "徵", "羽")
+        return names.mapIndexed { i, name ->
+            val interval = if (law == "十二平均律") 2.0.pow(listOf(0, 2, 4, 7, 9)[i] / 12.0) else pentatonicRatios[i]
+            val absolute = octaveRatio(base * interval)
+            name to (huangzhongHz * absolute)
         }
     }
 
     fun generationOrder(law: String, huangzhongHz: Double, gongIndex: Int): List<Pair<String, Double>> {
-        // 五度相生次序：宫→徵→商→羽→角；与宫商角徵羽的音阶排列分开呈现。
-        val scale = ratios(law)
-        val offsets = listOf(0, 7, 2, 9, 4)
+        val base = ratios(law)[gongIndex.coerceIn(0, 11)]
         val names = listOf("宫", "徵", "商", "羽", "角")
-        return names.mapIndexed { i, name ->
-            name to (huangzhongHz * scale[(gongIndex + offsets[i]) % 12])
-        }
+        val intervals = if (law == "十二平均律") listOf(0, 7, 2, 9, 4).map { 2.0.pow(it / 12.0) } else generationRatios
+        return names.mapIndexed { i, name -> name to (huangzhongHz * octaveRatio(base * intervals[i])) }
     }
 }
 
@@ -84,6 +101,7 @@ internal fun TraditionalMusicLab() {
     val undo = remember { mutableStateListOf<ToneConfig>() }
     var view by remember { mutableStateOf("五音") }
     var showSave by remember { mutableStateOf(false) }
+    var showHelp by remember { mutableStateOf(false) }
     var profileName by remember { mutableStateOf("") }
     val context = androidx.compose.ui.platform.LocalContext.current
     val profiles = remember { mutableStateListOf<ToneProfile>().apply { addAll(loadToneProfiles(context)) } }
@@ -134,6 +152,7 @@ internal fun TraditionalMusicLab() {
                 }
             }
             Text("当前宫位：${TraditionalToneEngine.l吕Names[config.gongIndex]}", style = MaterialTheme.typography.bodySmall)
+            Text("为什么频率会变？你指定了哪一律作为宫音，系统就以它为起点重新推算商、角、徵、羽；这就是旋宫。", style = MaterialTheme.typography.bodySmall)
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("五音", "相生", "十二律").forEach { item ->
@@ -196,7 +215,7 @@ internal fun TraditionalMusicLab() {
         }
     }
 
-    if (showSave) {
+    if (showHelp) {\n        AlertDialog(onDismissRequest = { showHelp = false }, title = { Text("五音十二律 · 新手说明") },\n            text = { Text("五音：宫、商、角、徵、羽，是传统五声音阶的五个音级。\\n\\n十二律：黄钟、大吕、太簇、夹钟、姑洗、仲吕、蕤宾、林钟、夷则、南吕、无射、应钟。\\n\\n旋宫：选择哪一律作为宫音，其余四音就按当前律制重新推算，因此频率会改变。\\n\\n三分损益律：按纯五度关系生律，十二律并非严格等距。\\n十二平均律：将一个八度平均分成十二份。朱载堉在明代对十二平均律作出了重要的精密数学研究。\\n\\n黄钟基准频率：本软件计算绝对频率的实验起点，不代表古代黄钟只有一个公认的现代频率。") },\n            confirmButton = { TextButton(onClick = { showHelp = false }) { Text("明白了") } })\n    }\n\n    if (showSave) {
         AlertDialog(
             onDismissRequest = { showSave = false },
             title = { Text("保存个性方案") },
