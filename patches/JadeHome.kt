@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,7 +36,13 @@ private val JadeGold = Color(0xFFD8C28D)
 
 @Composable
 internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpenMine: () -> Unit) {
-    var liquid by rememberSaveable { mutableStateOf(true) }
+    val context = LocalContext.current
+    var liquid by rememberSaveable {
+        mutableStateOf(context.getSharedPreferences("appearance", 0).getBoolean("liquid_jade", true))
+    }
+    LaunchedEffect(liquid) {
+        context.getSharedPreferences("appearance", 0).edit().putBoolean("liquid_jade", liquid).apply()
+    }
     var selectedTone by rememberSaveable { mutableIntStateOf(0) }
     val names = listOf("宫", "商", "角", "徵", "羽")
     val bg = if (liquid) JadeBg else Color(0xFF183D34)
