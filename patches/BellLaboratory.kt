@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -138,8 +139,8 @@ internal fun BellLaboratoryScreen() {
 }
 
 @Composable
-internal fun AudioLaboratoryHome(activity: MainActivity) {
-    var lab by remember { mutableStateOf("实时音频") }
+internal fun AudioLaboratoryHome(activity: MainActivity, initialLab: String = "实时音频") {
+    var lab by rememberSaveable { mutableStateOf(initialLab) }
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
