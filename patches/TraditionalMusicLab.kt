@@ -155,9 +155,13 @@ internal fun TraditionalMusicLab() {
                 Text("黄钟基准", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 Text("%.2f Hz".format(config.huangzhongHz), style = MaterialTheme.typography.titleMedium)
             }
+            var sliderValue by remember(config.huangzhongHz) { mutableFloatStateOf(config.huangzhongHz) }
             Slider(
-                value = config.huangzhongHz,
-                onValueChange = { change(config.copy(huangzhongHz = it)) },
+                value = sliderValue,
+                onValueChange = { sliderValue = it },
+                onValueChangeFinished = {
+                    if (sliderValue != config.huangzhongHz) change(config.copy(huangzhongHz = sliderValue))
+                },
                 valueRange = 220f..440f
             )
             Text("这是可调的实验锚点，不代表古代黄钟存在唯一公认的现代绝对频率。", style = MaterialTheme.typography.bodySmall)
@@ -210,6 +214,7 @@ internal fun TraditionalMusicLab() {
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { showHelp = true }) { Text("使用说明") }
                 OutlinedButton(onClick = { if (undo.isNotEmpty()) config = undo.removeAt(undo.lastIndex) }, enabled = undo.isNotEmpty()) {
                     Text("恢复上一步")
                 }
