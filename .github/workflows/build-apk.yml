@@ -76,7 +76,7 @@ jobs:
           text = text.replace('Surface(Modifier.fillMaxSize()) { AudioHome(this) }',
                               'Surface(Modifier.fillMaxSize()) { AudioAppShell(this) }', 1)
           text = text.replace('            MaterialTheme {\n                Surface(Modifier.fillMaxSize()) { AudioAppShell(this) }\n            }',
-                              '            AudioAppTheme {\n                Surface(Modifier.fillMaxSize()) { AudioAppShell(this) }\n            }', 1)
+                              '            ArchiveTheme {\n                Surface(Modifier.fillMaxSize()) { AudioAppShell(this) }\n            }', 1)
           def remove_card_containing(source, marker):
               pos = source.find(marker)
               if pos < 0:
