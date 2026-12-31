@@ -122,7 +122,14 @@ internal fun TraditionalMusicLab() {
                     val selected = config.law == mode
                     Card(
                         modifier = Modifier.weight(1f),
-                        onClick = { change(ToneConfig(mode)) },
+                        onClick = {
+                            change(ToneConfig(mode))
+                            ToneSession.setHistoricalScheme(
+                                context,
+                                if (mode == LawMode.SANFEN) HistoricalTuningCatalog.DEFAULT_SCHEME_ID
+                                else "zhu_zaiyu_equal_temperament"
+                            )
+                        },
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
@@ -228,7 +235,6 @@ internal fun TraditionalMusicLab() {
                         HistoricalImplementation.RESEARCH_ONLY -> "研究档案，等待实测数据"
                         HistoricalImplementation.NEEDS_VERIFICATION -> "史料与算法待核验"
                     }}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Text("史料线索：${detail.sourceNotes.joinToString("、")}")
                     detail.caveats.forEach { Text("研究边界：$it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     Text("当前工作参数", style = MaterialTheme.typography.titleMedium)
                     Text("计算律制：${config.law.title} · 黄钟基准：%.2f Hz · 宫位：${TraditionalToneEngine.l吕Names[config.gongIndex]}".format(config.huangzhongHz))
