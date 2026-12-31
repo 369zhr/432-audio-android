@@ -12,6 +12,12 @@ object ShizukuActivation {
     private var activeArgs: Shizuku.UserServiceArgs? = null
     private var activeConnection: ServiceConnection? = null
 
+    fun isServiceRunning(): Boolean = try { Shizuku.pingBinder() } catch (_: Throwable) { false }
+
+    fun hasAppPermission(): Boolean = try {
+        Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+    } catch (_: Throwable) { false }
+
     fun checkStatus(): String = try {
         if (!Shizuku.pingBinder()) "Shizuku 服务未运行"
         else if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) "Shizuku 在线，但本应用尚未获授权"
