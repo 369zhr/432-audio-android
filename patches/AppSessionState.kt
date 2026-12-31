@@ -21,7 +21,8 @@ internal data class ToneSessionSnapshot(
     val config: ToneConfig,
     val selectedToneIndex: Int,
     val selectedLyuIndex: Int,
-    val pitchSelectionKind: PitchSelectionKind
+    val pitchSelectionKind: PitchSelectionKind,
+    val activeHistoricalSchemeId: String
 )
 
 internal object ToneSession {
@@ -55,7 +56,23 @@ internal object ToneSession {
         pitchSelectionKind = runCatching {
             PitchSelectionKind.valueOf(prefs.getString("pitch_selection_kind", "FIVE_TONE") ?: "FIVE_TONE")
         }.getOrDefault(PitchSelectionKind.FIVE_TONE)
-        activeHistoricalSchemeId = if (law == LawMode.SANFEN) HistoricalTuningCatalog.DEFAULT_SCHEME_ID else "zhu_zaiyu_equal_temperament"
+        val savedSchemeId = prefs.getString("active_historical_scheme", null)
+        val savedScheme = savedSchemeId?.let { HistoricalTuningCatalog.findById(it) }
+        val savedSchemeLaw = when (savedSchemeId) {
+            HistoricalTuningCatalog.DEFAULT_SCHEME_ID -> LawMode.SANFEN
+            "zhu_zaiyu_equal_temperament" -> LawMode.EQUAL
+            else -> null
+        }
+        activeHistoricalSchemeId = if (
+            savedScheme != null &&
+            savedScheme.implementation == HistoricalImplementation.CALCULATION_CORE &&
+            savedSchemeLaw == law
+        ) savedScheme.id else if (law == LawMode.SANFEN) {
+            HistoricalTuningCatalog.DEFAULT_SCHEME_ID
+        } else {
+            "zhu_zaiyu_equal_temperament"
+        }
+        prefs.edit().putString("active_historical_scheme", activeHistoricalSchemeId).apply()
         initialized = true
     }
 
@@ -63,7 +80,8 @@ internal object ToneSession {
         config = config,
         selectedToneIndex = selectedToneIndex,
         selectedLyuIndex = selectedLyuIndex,
-        pitchSelectionKind = pitchSelectionKind
+        pitchSelectionKind = pitchSelectionKind,
+        activeHistoricalSchemeId = activeHistoricalSchemeId
     )
 
     fun restore(context: Context, snapshot: ToneSessionSnapshot) {
@@ -71,6 +89,7 @@ internal object ToneSession {
         selectedToneIndex = snapshot.selectedToneIndex.coerceIn(0, 4)
         selectedLyuIndex = snapshot.selectedLyuIndex.coerceIn(0, 11)
         pitchSelectionKind = snapshot.pitchSelectionKind
+        setHistoricalScheme(context, snapshot.activeHistoricalSchemeId)
         context.applicationContext.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit()
             .putInt("selected_tone_index", selectedToneIndex)
             .putInt("selected_lyu_index", selectedLyuIndex)
@@ -123,7 +142,11 @@ internal object ToneSession {
     fun setHistoricalScheme(context: Context, id: String) {
         val scheme = HistoricalTuningCatalog.findById(id) ?: return
         if (scheme.implementation != HistoricalImplementation.CALCULATION_CORE) return
-        val expectedLaw = if (id == "zhu_zaiyu_equal_temperament") LawMode.EQUAL else LawMode.SANFEN
+        val expectedLaw = when (id) {
+            HistoricalTuningCatalog.DEFAULT_SCHEME_ID -> LawMode.SANFEN
+            "zhu_zaiyu_equal_temperament" -> LawMode.EQUAL
+            else -> return
+        }
         if (config.law != expectedLaw) return
         activeHistoricalSchemeId = id
         context.applicationContext.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit()
