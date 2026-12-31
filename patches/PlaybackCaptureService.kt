@@ -39,6 +39,7 @@ class PlaybackCaptureService : Service() {
     @Volatile private var recorder: AudioRecord? = null
     private val stopping = AtomicBoolean(true)
     private val generation = AtomicInteger(0)
+    private var activeStartId: Int = 0
     private val mainHandler = Handler(Looper.getMainLooper())
 
     /** Compose-observed monitor state is always published on the main thread. */
@@ -54,7 +55,7 @@ class PlaybackCaptureService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            stopCapture()
+            stopCapture(startId)
             return START_NOT_STICKY
         }
         if (captureJob?.isActive == true || projection != null) return START_NOT_STICKY
@@ -79,6 +80,7 @@ class PlaybackCaptureService : Service() {
         }
 
         val session = generation.incrementAndGet()
+        activeStartId = startId
         stopping.set(false)
         createNotificationChannel()
         try {
@@ -89,7 +91,7 @@ class PlaybackCaptureService : Service() {
             projection = mediaProjection
             val callback = object : MediaProjection.Callback() {
                 override fun onStop() {
-                    if (generation.get() == session) stopCapture()
+                    if (generation.get() == session) stopCapture(startId)
                 }
             }
             projectionCallback = callback
@@ -99,7 +101,7 @@ class PlaybackCaptureService : Service() {
             publishMonitorState(
                 AudioMonitorSnapshot(message = "启动捕获失败：${t.message ?: t.javaClass.simpleName}")
             )
-            stopCapture()
+            stopCapture(startId)
         }
         return START_NOT_STICKY
     }
@@ -230,8 +232,12 @@ class PlaybackCaptureService : Service() {
         captureJob?.invokeOnCompletion { releaseAudioRecord() }
     }
 
-    private fun stopCapture() {
-        if (!stopping.compareAndSet(false, true)) return
+    private fun stopCapture(requestedStartId: Int? = null) {
+        val stopId = requestedStartId ?: activeStartId
+        if (!stopping.compareAndSet(false, true)) {
+            if (stopId > 0) stopSelf(stopId)
+            return
+        }
         generation.incrementAndGet()
         val activeRecorder = recorder
         recorder = null
@@ -249,7 +255,7 @@ class PlaybackCaptureService : Service() {
         try { activeProjection?.stop() } catch (_: Throwable) {}
         publishMonitorState(AudioMonitorSnapshot(message = "已停止监测"))
         stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        if (stopId > 0) stopSelf(stopId) else stopSelf()
     }
 
     private fun createNotificationChannel() {
