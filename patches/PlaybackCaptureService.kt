@@ -33,6 +33,7 @@ class PlaybackCaptureService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var captureJob: Job? = null
     private var projection: MediaProjection? = null
+    private var projectionCallback: MediaProjection.Callback? = null
     private var recorder: AudioRecord? = null
     private val stopping = AtomicBoolean(true)
     private val generation = AtomicInteger(0)
@@ -68,12 +69,14 @@ class PlaybackCaptureService : Service() {
             val mediaProjection = manager.getMediaProjection(resultCode, data)
                 ?: error("MediaProjection 不可用")
             projection = mediaProjection
-            mediaProjection.registerCallback(object : MediaProjection.Callback() {
+            val callback = object : MediaProjection.Callback() {
                 override fun onStop() {
                     if (generation.get() == session) stopCapture()
                 }
-            }, null)
-            startCapture(mediaProjection, session)
+            }
+            projectionCallback = callback
+            mediaProjection.registerCallback(callback, android.os.Handler(android.os.Looper.getMainLooper()))
+            startCapture(mediaProjection, session, startId)
         } catch (t: Throwable) {
             AudioMonitorState.update(
                 AudioMonitorSnapshot(message = "启动捕获失败：${t.message ?: t.javaClass.simpleName}")
@@ -102,7 +105,7 @@ class PlaybackCaptureService : Service() {
         }
     }
 
-    private fun startCapture(mediaProjection: MediaProjection, session: Int) {
+    private fun startCapture(mediaProjection: MediaProjection, session: Int, startId: Int) {
         val sampleRate = 48_000
         val format = AudioFormat.Builder()
             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
@@ -192,7 +195,7 @@ class PlaybackCaptureService : Service() {
                 if (recorder === audioRecord) recorder = null
                 if (generation.get() == session && !stopping.get()) {
                     AudioMonitorState.update(AudioMonitorSnapshot(message = "音频采集已结束"))
-                    stopSelf()
+                    stopSelf(startId)
                 }
             }
         }
@@ -203,12 +206,17 @@ class PlaybackCaptureService : Service() {
         generation.incrementAndGet()
         val activeRecorder = recorder
         recorder = null
+        // stop() unblocks the blocking read; the capture coroutine owns release() in finally.
         try { activeRecorder?.stop() } catch (_: Throwable) {}
-        try { activeRecorder?.release() } catch (_: Throwable) {}
         captureJob?.cancel()
         captureJob = null
         val activeProjection = projection
+        val callback = projectionCallback
         projection = null
+        projectionCallback = null
+        if (activeProjection != null && callback != null) {
+            try { activeProjection.unregisterCallback(callback) } catch (_: Throwable) {}
+        }
         try { activeProjection?.stop() } catch (_: Throwable) {}
         AudioMonitorState.update(AudioMonitorSnapshot(message = "已停止监测"))
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -227,13 +235,20 @@ class PlaybackCaptureService : Service() {
     override fun onDestroy() {
         stopping.set(true)
         generation.incrementAndGet()
-        try { recorder?.stop() } catch (_: Throwable) {}
-        try { recorder?.release() } catch (_: Throwable) {}
+        val activeRecorder = recorder
         recorder = null
+        // The coroutine releases its AudioRecord in finally after this unblocks read().
+        try { activeRecorder?.stop() } catch (_: Throwable) {}
         captureJob?.cancel()
         captureJob = null
-        try { projection?.stop() } catch (_: Throwable) {}
+        val activeProjection = projection
+        val callback = projectionCallback
         projection = null
+        projectionCallback = null
+        if (activeProjection != null && callback != null) {
+            try { activeProjection.unregisterCallback(callback) } catch (_: Throwable) {}
+        }
+        try { activeProjection?.stop() } catch (_: Throwable) {}
         scope.cancel()
         super.onDestroy()
     }
