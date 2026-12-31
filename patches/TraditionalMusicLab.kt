@@ -176,13 +176,87 @@ internal fun TraditionalMusicLab() {
             Text("当前宫位：${TraditionalToneEngine.l吕Names[config.gongIndex]}", style = MaterialTheme.typography.bodySmall)
             Text("为什么频率会变？你指定了哪一律作为宫音，系统就以它为起点重新推算商、角、徵、羽；这就是旋宫。", style = MaterialTheme.typography.bodySmall)
 
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("五音", "相生", "十二律").forEach { item ->
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf("五音", "相生", "十二律", "历史档案").forEach { item ->
                     if (view == item) Button(onClick = { view = item }) { Text(item) }
                     else OutlinedButton(onClick = { view = item }) { Text(item) }
                 }
             }
-            if (view == "十二律") {
+            if (view == "历史档案") {
+                Text("历代律制档案", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "按历史影响与学术地位分层展示。档案收录不代表算法已经复原；只有标注为“计算核心”的方案才会参与当前实时计算。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val rankedSchemes = HistoricalTuningCatalog.schemes.sortedBy {
+                    when (it.recognition) {
+                        HistoricalRecognition.FOUNDATIONAL -> 0
+                        HistoricalRecognition.MAJOR -> 1
+                        HistoricalRecognition.SPECIALIST -> 2
+                        HistoricalRecognition.DEBATED -> 3
+                        HistoricalRecognition.NEEDS_REVIEW -> 4
+                    }
+                }
+                rankedSchemes.forEachIndexed { index, scheme ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (scheme.id == HistoricalTuningCatalog.DEFAULT_SCHEME_ID)
+                                MaterialTheme.colorScheme.secondaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(13.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("${index + 1}. ${scheme.name}", modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                if (scheme.id == HistoricalTuningCatalog.DEFAULT_SCHEME_ID) {
+                                    Text("默认入口", color = MaterialTheme.colorScheme.primary,
+                                        style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            Text("${scheme.period} · ${scheme.representative ?: "传统基础方法"}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(scheme.summary, style = MaterialTheme.typography.bodyMedium)
+                            val implementationLabel = when (scheme.implementation) {
+                                HistoricalImplementation.CALCULATION_CORE -> "已接入基础计算核心"
+                                HistoricalImplementation.METADATA_ONLY -> "历史档案 · 尚无计算实现"
+                                HistoricalImplementation.RESEARCH_ONLY -> "研究档案 · 不生成虚构频率"
+                                HistoricalImplementation.NEEDS_VERIFICATION -> "待史料与算法核验"
+                            }
+                            val recognitionLabel = when (scheme.recognition) {
+                                HistoricalRecognition.FOUNDATIONAL -> "基础性影响"
+                                HistoricalRecognition.MAJOR -> "重要历史方案"
+                                HistoricalRecognition.SPECIALIST -> "专业研究方案"
+                                HistoricalRecognition.DEBATED -> "学术解释存在讨论"
+                                HistoricalRecognition.NEEDS_REVIEW -> "待进一步核验"
+                            }
+                            Text("$recognitionLabel · $implementationLabel",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary)
+                            Text("史料线索：${scheme.sourceNotes.joinToString("、")}",
+                                style = MaterialTheme.typography.bodySmall)
+                            scheme.caveats.forEach { note ->
+                                Text("注意：$note", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+                Text(
+                    "排序说明：优先展示基础性与广泛影响，再列重要历史方案、专业研究和存在争议的考古复原。此排序不是伪造的精确评分。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else if (view == "十二律") {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     TraditionalToneEngine.l吕Names.forEachIndexed { index, name ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
