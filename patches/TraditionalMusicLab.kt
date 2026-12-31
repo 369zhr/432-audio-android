@@ -103,6 +103,7 @@ internal fun TraditionalMusicLab() {
     var showSave by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
     var profileName by remember { mutableStateOf("") }
+    var editingProfileIndex by remember { mutableIntStateOf(-1) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val profiles = remember { mutableStateListOf<ToneProfile>().apply { addAll(loadToneProfiles(context)) } }
     val lawName = config.law.title
@@ -191,7 +192,7 @@ internal fun TraditionalMusicLab() {
                 OutlinedButton(onClick = { if (undo.isNotEmpty()) config = undo.removeAt(undo.lastIndex) }, enabled = undo.isNotEmpty()) {
                     Text("恢复上一步")
                 }
-                OutlinedButton(onClick = { showSave = true }) { Text("保存个性方案") }
+                OutlinedButton(onClick = { editingProfileIndex = -1; profileName = ""; showSave = true }) { Text("保存个性方案") }
             }
             if (profiles.isNotEmpty()) {
                 Divider()
@@ -205,6 +206,11 @@ internal fun TraditionalMusicLab() {
                             ), style = MaterialTheme.typography.bodySmall)
                         }
                         TextButton(onClick = { change(profile.config) }) { Text("使用") }
+                        TextButton(onClick = {
+                            editingProfileIndex = index
+                            profileName = profile.name
+                            showSave = true
+                        }) { Text("编辑") }
                         TextButton(onClick = {
                             profiles.removeAt(index)
                             saveToneProfiles(context, profiles)
@@ -236,7 +242,7 @@ internal fun TraditionalMusicLab() {
     if (showSave) {
         AlertDialog(
             onDismissRequest = { showSave = false },
-            title = { Text("保存个性方案") },
+            title = { Text(if (editingProfileIndex >= 0) "编辑个性方案" else "保存个性方案") },
             text = {
                 OutlinedTextField(value = profileName, onValueChange = { profileName = it }, label = { Text("方案名称") }, singleLine = true)
             },
@@ -244,9 +250,12 @@ internal fun TraditionalMusicLab() {
                 TextButton(onClick = {
                     val name = profileName.trim()
                     if (name.isNotEmpty()) {
-                        profiles.add(ToneProfile(name, config))
+                        val updated = ToneProfile(name, config)
+                        if (editingProfileIndex >= 0 && editingProfileIndex < profiles.size) profiles[editingProfileIndex] = updated
+                        else profiles.add(updated)
                         saveToneProfiles(context, profiles)
                         profileName = ""
+                        editingProfileIndex = -1
                         showSave = false
                     }
                 }) { Text("保存") }
