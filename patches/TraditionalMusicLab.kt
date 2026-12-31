@@ -287,24 +287,38 @@ internal fun TraditionalMusicLab() {
 
 @Composable
 private fun ToneCircle(view: String, names: List<String>) {
-    Canvas(Modifier.fillMaxWidth().height(220.dp)) {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val radius = size.minDimension * 0.36f
-        val points = names.indices.map { index ->
-            val angle = -PI / 2.0 + 2.0 * PI * index / names.size
-            Offset(center.x + cos(angle).toFloat() * radius, center.y + sin(angle).toFloat() * radius)
-        }
-        if (view == "相生") {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(220.dp)) {
+        val centerX = maxWidth / 2f
+        val centerY = maxHeight / 2f
+        val radius = minOf(maxWidth, maxHeight) * 0.34f
+        Canvas(Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val r = size.minDimension * 0.34f
+            val points = names.indices.map { index ->
+                val angle = -PI / 2.0 + 2.0 * PI * index / names.size
+                Offset(center.x + cos(angle).toFloat() * r, center.y + sin(angle).toFloat() * r)
+            }
             points.indices.forEach { i ->
-                drawLine(Color(0xFFB17A3D), points[i], points[(i + 1) % points.size], strokeWidth = 3.dp.toPx())
+                val next = if (view == "相生") (i + 1) % points.size else (i + 2) % points.size
+                drawLine(if (view == "相生") Color(0xFFB17A3D) else Color(0xFFB7A58B),
+                    points[i], points[next], strokeWidth = 2.5.dp.toPx())
             }
-        } else {
-            for (i in 0 until points.size) {
-                drawLine(Color(0xFFB7A58B), points[i], points[(i + 2) % points.size], strokeWidth = 1.5.dp.toPx())
+            points.forEachIndexed { index, point ->
+                drawCircle(if (index == 0) Color(0xFFB17A3D) else Color(0xFF8A765F),
+                    radius = 15.dp.toPx(), center = point)
             }
         }
-        points.forEach { point ->
-            drawCircle(Color(0xFF9B6B3B), radius = 13.dp.toPx(), center = point)
+        names.forEachIndexed { index, name ->
+            val angle = -PI / 2.0 + 2.0 * PI * index / names.size
+            Text(name,
+                modifier = Modifier.offset(
+                    x = centerX + radius * cos(angle).toFloat() - 13.dp,
+                    y = centerY + radius * sin(angle).toFloat() - 13.dp
+                ),
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelLarge
+            )
         }
     }
 }
