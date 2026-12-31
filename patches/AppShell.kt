@@ -13,41 +13,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 
 @Composable
-internal fun AudioAppTheme(content: @Composable () -> Unit) {
-    val dark = androidx.compose.foundation.isSystemInDarkTheme()
-    val lightColors = lightColorScheme(
-        primary = androidx.compose.ui.graphics.Color(0xFF34534A),
-        onPrimary = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
-        primaryContainer = androidx.compose.ui.graphics.Color(0xFFDCE9DF),
-        onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFF1E382F),
-        secondary = androidx.compose.ui.graphics.Color(0xFF98764A),
-        onSecondary = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
-        tertiary = androidx.compose.ui.graphics.Color(0xFFA65345),
-        background = androidx.compose.ui.graphics.Color(0xFFF5F1E8),
-        surface = androidx.compose.ui.graphics.Color(0xFFFFFCF5),
-        surfaceVariant = androidx.compose.ui.graphics.Color(0xFFEAE5D9),
-        onSurface = androidx.compose.ui.graphics.Color(0xFF252B27),
-        onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFF656B63),
-        outline = androidx.compose.ui.graphics.Color(0xFFD4CDBF)
-    )
-    val darkColors = darkColorScheme(
-        primary = androidx.compose.ui.graphics.Color(0xFFB5C9B9),
-        onPrimary = androidx.compose.ui.graphics.Color(0xFF20352C),
-        primaryContainer = androidx.compose.ui.graphics.Color(0xFF293D35),
-        onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFFDCE9DF),
-        secondary = androidx.compose.ui.graphics.Color(0xFFD6B887),
-        tertiary = androidx.compose.ui.graphics.Color(0xFFE2A095),
-        background = androidx.compose.ui.graphics.Color(0xFF171D1A),
-        surface = androidx.compose.ui.graphics.Color(0xFF222A26),
-        surfaceVariant = androidx.compose.ui.graphics.Color(0xFF303A34),
-        onSurface = androidx.compose.ui.graphics.Color(0xFFE8E9DF),
-        onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFB9C0B5),
-        outline = androidx.compose.ui.graphics.Color(0xFF4A554D)
-    )
-    MaterialTheme(colorScheme = if (dark) darkColors else lightColors, content = content)
-}
-
-@Composable
 internal fun AudioAppShell(activity: MainActivity) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val labels = listOf("首页", "音律", "实验室", "我的")
