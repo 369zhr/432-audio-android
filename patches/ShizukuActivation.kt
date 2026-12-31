@@ -5,12 +5,31 @@ import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import rikka.shizuku.Shizuku
 
 object ShizukuActivation {
     private const val REQUEST_CODE = 4320
     private var activeArgs: Shizuku.UserServiceArgs? = null
     private var activeConnection: ServiceConnection? = null
+
+    var connectionStatus by mutableStateOf("尚未连接")
+        private set
+    var connectionReady by mutableStateOf(false)
+        private set
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private fun publish(status: String, onResult: (String) -> Unit, ready: Boolean = connectionReady) {
+        mainHandler.post {
+            connectionStatus = status
+            connectionReady = ready
+            onResult(status)
+        }
+    }
 
     fun isServiceRunning(): Boolean = try { Shizuku.pingBinder() } catch (_: Throwable) { false }
 
@@ -36,16 +55,16 @@ object ShizukuActivation {
     fun activate(context: Context, onResult: (String) -> Unit) {
         try {
             if (!Shizuku.pingBinder()) {
-                onResult("请先在 Shizuku 中启动服务")
+                publish("请先在 Shizuku 中启动服务", onResult, false)
                 return
             }
             if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
                 requestPermission()
-                onResult("已请求 Shizuku 授权；允许后请再次点击连接")
+                publish("已请求 Shizuku 授权；允许后请再次点击连接", onResult, false)
                 return
             }
             if (activeConnection != null) {
-                onResult("独立 Shell 通道已经保持连接")
+                publish(if (connectionReady) "独立 Shell 通道已连接" else "独立 Shell 通道正在连接", onResult, connectionReady)
                 return
             }
             val args = Shizuku.UserServiceArgs(ComponentName(context, ActivationUserService::class.java))
@@ -59,26 +78,26 @@ object ShizukuActivation {
                         try {
                             val service = IActivationService.Stub.asInterface(binder)
                             val result = service?.runDiagnostics() ?: "UserService Binder 无效"
-                            onResult("Shell 通道已连接并保持。$result")
+                            publish("Shell 通道已连接并保持。$result", onResult, true)
                         } catch (t: Throwable) {
-                            onResult("Shell 通道调用失败：${t.message ?: t.javaClass.simpleName}")
+                            publish("Shell 通道调用失败：${t.message ?: t.javaClass.simpleName}", onResult, false)
                         }
                     }.start()
                 }
                 override fun onServiceDisconnected(name: ComponentName?) {
                     activeArgs = null
                     activeConnection = null
-                    onResult("Shell 通道已断开；请检查 Shizuku 服务是否仍在运行")
+                    publish("Shell 通道已断开；请检查 Shizuku 服务是否仍在运行", onResult, false)
                 }
             }
             activeArgs = args
             activeConnection = connection
             Shizuku.bindUserService(args, connection)
-            onResult("正在连接独立 Shell 通道……")
+            publish("正在连接独立 Shell 通道……", onResult, false)
         } catch (t: Throwable) {
             activeArgs = null
             activeConnection = null
-            onResult("连接失败：${t.message ?: t.javaClass.simpleName}")
+            publish("连接失败：${t.message ?: t.javaClass.simpleName}", onResult, false)
         }
     }
 
@@ -86,16 +105,16 @@ object ShizukuActivation {
         val args = activeArgs
         val connection = activeConnection
         if (args == null || connection == null) {
-            onResult("当前没有保持连接的独立通道")
+            publish("当前没有保持连接的独立通道", onResult, false)
             return
         }
         try {
             Shizuku.unbindUserService(args, connection, true)
             activeArgs = null
             activeConnection = null
-            onResult("已主动断开独立 Shell 通道")
+            publish("已主动断开独立 Shell 通道", onResult, false)
         } catch (t: Throwable) {
-            onResult("断开失败：${t.message ?: t.javaClass.simpleName}")
+            publish("断开失败：${t.message ?: t.javaClass.simpleName}", onResult, connectionReady)
         }
     }
     fun inspectAudioFramework(context: Context, onResult: (String) -> Unit) {

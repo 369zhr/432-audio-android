@@ -12,6 +12,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -19,6 +21,9 @@ import androidx.compose.foundation.layout.Arrangement
 
 @Composable
 internal fun AudioAppShell(activity: MainActivity) {
+    val context = LocalContext.current
+    ToneSession.initialize(context)
+    val stateHolder = rememberSaveableStateHolder()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var selectedLab by rememberSaveable { mutableStateOf("实时音频") }
     val labels = listOf("首页", "音律", "实验室", "我的")
@@ -44,7 +49,8 @@ internal fun AudioAppShell(activity: MainActivity) {
         }
     ) { innerPadding ->
         Box(Modifier.fillMaxSize().padding(innerPadding)) {
-            when (selectedTab) {
+            stateHolder.SaveableStateProvider(selectedTab) {
+                when (selectedTab) {
                 0 -> HomeLanding(
                     onOpenTone = { selectedTab = 1 },
                     onOpenLab = { selectedLab = "实时音频"; selectedTab = 2 },
@@ -72,6 +78,7 @@ internal fun AudioAppShell(activity: MainActivity) {
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                }
                 }
             }
         }
@@ -115,7 +122,6 @@ private fun ActivationCenter() {
     val context = androidx.compose.ui.platform.LocalContext.current
     var serviceStatus by remember { mutableStateOf("尚未检测") }
     var permissionStatus by remember { mutableStateOf("尚未检测") }
-    var shellStatus by remember { mutableStateOf("尚未连接") }
     var report by remember { mutableStateOf("尚未读取") }
     fun refreshShizukuState() {
         val running = ShizukuActivation.isServiceRunning()
@@ -126,12 +132,13 @@ private fun ActivationCenter() {
             else -> "尚未授权"
         }
     }
+    LaunchedEffect(Unit) { refreshShizukuState() }
     Card(shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("激活中心", style = MaterialTheme.typography.titleLarge)
             StatusLine("Shizuku 服务", serviceStatus)
             StatusLine("本应用授权", permissionStatus)
-            StatusLine("独立 Shell 通道", shellStatus)
+            StatusLine("独立 Shell 通道", ShizukuActivation.connectionStatus)
             Text("Shell 连接仅用于授权与诊断，不代表全局音频变调已启动。无线调试配对由 Shizuku 官方流程完成。",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -141,8 +148,8 @@ private fun ActivationCenter() {
                     permissionStatus = "已发起授权请求；请在系统弹窗中允许"
                 }) { Text("请求授权") }
             }
-            Button(onClick = { ShizukuActivation.activate(context) { shellStatus = it } }) { Text("连接 Shell 通道") }
-            OutlinedButton(onClick = { ShizukuActivation.stopActivation { shellStatus = it } }) { Text("主动断开") }
+            Button(onClick = { ShizukuActivation.activate(context) { } }) { Text("连接 Shell 通道") }
+            OutlinedButton(onClick = { ShizukuActivation.stopActivation { } }) { Text("主动断开") }
             OutlinedButton(onClick = {
                 report = "正在读取……"
                 ShizukuActivation.inspectAudioFramework(context) { report = it }

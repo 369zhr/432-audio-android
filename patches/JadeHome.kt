@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -36,10 +37,17 @@ private val JadeGold = Color(0xFFD8C28D)
 
 @Composable
 internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpenBell: () -> Unit, onOpenMine: () -> Unit) {
+    val context = LocalContext.current
+    ToneSession.initialize(context)
+    val config = ToneSession.config
+    val selectedToneIndex = ToneSession.selectedToneIndex
+    val toneValues = remember(config) {
+        TraditionalToneEngine.pentatonic(config.law.title, config.huangzhongHz.toDouble(), config.gongIndex)
+    }
+    val selectedTone = toneValues[selectedToneIndex.coerceIn(0, toneValues.lastIndex)]
+    val connectionReady = ShizukuActivation.connectionReady
     val themeController = LocalJadeThemeController.current
     val liquid = themeController.mode == JadeThemeMode.LIQUID
-    var selectedTone by rememberSaveable { mutableIntStateOf(0) }
-    var engineEnabled by rememberSaveable { mutableStateOf(false) }
     val pulse by rememberInfiniteTransition(label = "jade-engine").animateFloat(
         initialValue = 0.94f, targetValue = 1.06f,
         animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
@@ -80,7 +88,7 @@ internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpe
             Canvas(Modifier.fillMaxSize()) {
                 val c = Offset(size.width / 2f, size.height / 2f)
                 val r = size.minDimension * .335f
-                if (engineEnabled) {
+                if (connectionReady) {
                     drawCircle(JadeLight.copy(alpha = 0.10f), r + 26.dp.toPx(), c, style = Stroke(7.dp.toPx()))
                     drawCircle(JadeFlow.copy(alpha = 0.16f), r + 19.dp.toPx(), c, style = Stroke(5.dp.toPx()))
                 }
@@ -121,28 +129,35 @@ internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpe
                     .background(nodeBrush)
                     .border(if(liquid) 1.5.dp else 1.dp,
                         Brush.linearGradient(listOf(jadeLight,textGold.copy(alpha=.55f),JadeCore)),CircleShape)
-                    .clickable { selectedTone=i }, contentAlignment=Alignment.Center) {
-                    Text(name,color=if(selectedTone==i) Color.White else textGold,
+                    .clickable { ToneSession.selectTone(context, i) }, contentAlignment=Alignment.Center) {
+                    Text(name,color=if(selectedToneIndex==i) Color.White else textGold,
                         fontSize=22.sp,fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false)
                 }
             }
-            Box(Modifier.align(Alignment.Center).size(76.dp * if(engineEnabled) pulse else 1f)
+            Box(Modifier.align(Alignment.Center).size(76.dp * if(connectionReady) pulse else 1f)
                 .clip(CircleShape)
                 .background(Brush.radialGradient(listOf(
-                    if(engineEnabled) JadeFlow.copy(alpha=.72f) else Color(0xFF164D40),
+                    if(connectionReady) JadeFlow.copy(alpha=.72f) else Color(0xFF164D40),
                     JadeDeep, Color(0xFF082A24))))
-                .border(1.5.dp, if(engineEnabled) JadeLight.copy(alpha=.9f) else JadeGold.copy(alpha=.55f), CircleShape)
-                .clickable { engineEnabled = !engineEnabled }, contentAlignment=Alignment.Center) {
+                .border(1.5.dp, if(connectionReady) JadeLight.copy(alpha=.9f) else JadeGold.copy(alpha=.55f), CircleShape)
+                .clickable {
+                    if (connectionReady) ShizukuActivation.stopActivation { }
+                    else ShizukuActivation.activate(context) { }
+                }, contentAlignment=Alignment.Center) {
                 Column(horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.Center) {
-                    Text(if(engineEnabled) "♫" else "⏻", color=if(engineEnabled) Color.White else JadeGold,
+                    Text(if(connectionReady) "✓" else "⏻", color=if(connectionReady) Color.White else JadeGold,
                         fontSize=26.sp, fontWeight=FontWeight.Bold)
-                    Text(if(engineEnabled) "已开启" else "启动", color=Color.White, fontSize=10.sp,
+                    Text(if(connectionReady) "已连接" else "连接", color=Color.White, fontSize=10.sp,
                         fontWeight=FontWeight.SemiBold)
                 }
             }
         }
 
-        Text(if(engineEnabled) "音律引擎已开启 · 系统音频处理仍需完成授权与连接" else "点击玉环中央，开启音律引擎", color=if(engineEnabled) jadeLight else textGold.copy(alpha=.78f), fontSize=11.sp)
+        Text(
+            if (connectionReady) "Shizuku Shell 通道已连接 · 这不代表全局音频变调已生效"
+            else "点击玉环中央连接 Shizuku Shell 通道 · 全局音频处理仍需单独验证",
+            color=if(connectionReady) jadeLight else textGold.copy(alpha=.78f), fontSize=11.sp
+        )
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
             .background(Brush.linearGradient(listOf(panelTop,panelBottom,if(liquid) Color(0xFF164E40) else Color(0xFF284D3D))))
             .border(1.dp,jadeLight.copy(alpha=if(liquid) .38f else .25f),RoundedCornerShape(22.dp))
@@ -151,12 +166,18 @@ internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpe
             Text("♆",color=textGold,fontSize=27.sp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("黄钟基准",color=jadeLight,fontSize=12.sp)
-                Text("256.00 Hz",color=textGold,fontSize=21.sp,fontWeight=FontWeight.Medium)
+                Text("当前选音 · ${selectedTone.first}",color=jadeLight,fontSize=12.sp)
+                Text("%.2f Hz".format(selectedTone.second),color=textGold,fontSize=21.sp,fontWeight=FontWeight.Medium)
+                Text("${TraditionalToneEngine.nearestLueName(selectedTone.second / config.huangzhongHz, config.law.title)}律位",
+                    color=jadeLight,fontSize=10.sp)
             }
             Box(Modifier.width(1.dp).height(42.dp).background(jadeLight.copy(alpha=.3f)))
             Spacer(Modifier.width(12.dp))
-            Column { Text("三分损益",color=Color(0xFFE9E2CC),fontSize=14.sp); Text("当前律制  ⌄",color=jadeLight,fontSize=11.sp) }
+            Column {
+                Text(config.law.title,color=Color(0xFFE9E2CC),fontSize=14.sp)
+                Text("黄钟锚点 %.2f Hz".format(config.huangzhongHz),color=jadeLight,fontSize=11.sp)
+                Text("宫位：${TraditionalToneEngine.l吕Names[config.gongIndex]}",color=jadeLight,fontSize=10.sp)
+            }
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
             JadeShortcut("♧","五音十二律","探索宫商角徵羽",onOpenTone,Modifier.weight(1f),liquid)
