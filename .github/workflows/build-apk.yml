@@ -144,6 +144,24 @@ jobs:
           text = text.replace('                }) { Text("连接并保持独立通道") }',
               '                }) { Text("连接并保持独立通道") }\n                OutlinedButton(onClick = { ShizukuActivation.stopActivation { activationStatus = it } }) { Text("主动断开") }')
           text = text.replace('Text("432 Audio", style = MaterialTheme.typography.headlineLarge)', 'Text("中华音律实验室", style = MaterialTheme.typography.headlineLarge)')
+          text = text.replace('Text("实时频率监测", style = MaterialTheme.typography.titleLarge)', 'Text("系统播放音频观测", style = MaterialTheme.typography.titleLarge)')
+          text = text.replace('Text("INPUT · 转换前", style = MaterialTheme.typography.labelMedium)', 'Text("捕获音频主峰", style = MaterialTheme.typography.labelMedium)')
+          text = text.replace('Text("INPUT 频谱 · 35 Hz–8 kHz", style = MaterialTheme.typography.labelMedium)', 'Text("实时频谱 · 35 Hz–8 kHz", style = MaterialTheme.typography.labelMedium)')
+          output_block = """                Text("OUTPUT · DSP 后", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    monitor.outputFrequencyHz?.let { "%.2f Hz".format(it) } ?: "等待测试音输出",
+                    style = MaterialTheme.typography.headlineMedium
+                )
+                Text(
+                    monitor.outputConfidence?.let { "输出主峰能量占比参考：${"%.1f".format(it * 100)}%" } ?: "尚无输出分析帧",
+                    style = MaterialTheme.typography.bodySmall
+                )
+"""
+          if output_block not in text:
+              raise SystemExit("Could not locate the obsolete DSP output display; refusing to leave a dead output meter.")
+          text = text.replace(output_block, '"此页面只观测系统允许捕获的媒体音频，不执行全局变调。",\n                    style = MaterialTheme.typography.bodySmall)\n', 1)
+          text = text.replace('"INPUT 是被允许捕获的应用媒体音频主峰；OUTPUT 是应用内 440 Hz 测试音经过 DSP 后的主峰。两者当前是独立测试链路。",',
+              '"这里只显示 Android 允许捕获的媒体音频主峰与频谱；受保护或禁止捕获的应用可能没有数据。当前没有全局变调处理。",')
           main.write_text(text)
           manifest = Path("source/app/src/main/AndroidManifest.xml")
           manifest_text = manifest.read_text().replace('android:label="432 Audio"', 'android:label="中华音律实验室"')
