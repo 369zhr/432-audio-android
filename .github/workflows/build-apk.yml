@@ -86,7 +86,15 @@ jobs:
           find source/app/src/main -name CMakeLists.txt -print
           while IFS= read -r file; do echo "=== $file ==="; sed -n '1,220p' "$file"; done < <(find source/app/src/main -name CMakeLists.txt)
           echo "=== MainActivity UI (lines 90-300) ==="
-          sed -n '90,300p' source/app/src/main/java/com/example/audi432/MainActivity.kt
+          sed -n '90,520p' source/app/src/main/java/com/example/audi432/MainActivity.kt
+          echo "=== AndroidManifest.xml ==="
+          sed -n '1,240p' source/app/src/main/AndroidManifest.xml
+          echo "=== Shizuku activation full source ==="
+          sed -n '1,300p' source/app/src/main/java/com/example/audi432/ShizukuActivation.kt
+          echo "=== PitchPlan.kt ==="
+          sed -n '1,260p' source/app/src/main/java/com/example/audi432/PitchPlan.kt
+          echo "=== Gradle dependencies ==="
+          sed -n '1,240p' source/app/build.gradle.kts
           echo "=== Frequency detector references ==="
           grep -RniE 'frequency|zero.cross|fft|pitch|SoundTouch|FetchContent|ExternalProject' source/app/src/main/java source/app/src/main/cpp 2>/dev/null | head -240 || true
 
