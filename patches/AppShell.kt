@@ -98,6 +98,18 @@ private fun HomeLanding(
                 Button(onClick = onOpenTone) { Text("开始探索音律") }
             }
         }
+        Card(shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("系统音频处理", style = MaterialTheme.typography.titleMedium)
+                    Text("尚未验证", color = MaterialTheme.colorScheme.tertiary,
+                        style = MaterialTheme.typography.labelMedium)
+                }
+                Text("当前版本尚未证明能够对其他应用进行全局实时变调。可先进入实验室检查音频监测，再到激活中心查看授权状态。",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = onOpenLab) { Text("查看声音实验室") }
+            }
+        }
         Text("探索入口", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         HomeEntryCard("五音十二律", "两种生律体系、旋宫、五音关系图与个性方案", "♫", onOpenTone)
         HomeEntryCard("声音实验室", "实时频率、频谱与音频监测", "〰", onOpenLab)
@@ -132,21 +144,36 @@ private fun HomeEntryCard(title: String, description: String, symbol: String, on
 @Composable
 private fun ActivationCenter() {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var shizukuStatus by remember { mutableStateOf("尚未检测") }
+    var serviceStatus by remember { mutableStateOf("尚未检测") }
+    var permissionStatus by remember { mutableStateOf("尚未检测") }
     var shellStatus by remember { mutableStateOf("尚未连接") }
     var report by remember { mutableStateOf("尚未读取") }
+    fun refreshShizukuState() {
+        val running = ShizukuActivation.isServiceRunning()
+        serviceStatus = if (running) "正在运行" else "未运行"
+        permissionStatus = when {
+            !running -> "等待 Shizuku 服务"
+            ShizukuActivation.hasAppPermission() -> "已授权"
+            else -> "尚未授权"
+        }
+    }
     Card(shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("激活中心", style = MaterialTheme.typography.titleLarge)
-            StatusLine("Shizuku 服务", shizukuStatus)
+            StatusLine("Shizuku 服务", serviceStatus)
+            StatusLine("本应用授权", permissionStatus)
             StatusLine("独立 Shell 通道", shellStatus)
-            Text("Shell 连接仅用于授权与诊断，不代表全局音频变调已启动。", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Shell 连接仅用于授权与诊断，不代表全局音频变调已启动。无线调试配对由 Shizuku 官方流程完成。",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { shizukuStatus = ShizukuActivation.checkStatus() }) { Text("检测状态") }
-                Button(onClick = { ShizukuActivation.activate(context) { shellStatus = it } }) { Text("连接 Shell") }
+                OutlinedButton(onClick = { refreshShizukuState() }) { Text("刷新状态") }
+                OutlinedButton(onClick = {
+                    ShizukuActivation.requestPermission()
+                    permissionStatus = "已发起授权请求；请在系统弹窗中允许"
+                }) { Text("请求授权") }
             }
-            OutlinedButton(onClick = { ShizukuActivation.stopActivation { shellStatus = it } }) { Text("断开 Shell") }
+            Button(onClick = { ShizukuActivation.activate(context) { shellStatus = it } }) { Text("连接 Shell 通道") }
+            OutlinedButton(onClick = { ShizukuActivation.stopActivation { shellStatus = it } }) { Text("主动断开") }
             OutlinedButton(onClick = {
                 report = "正在读取……"
                 ShizukuActivation.inspectAudioFramework(context) { report = it }
