@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.IBinder
 import android.os.Handler
 import android.os.Looper
+import java.util.concurrent.atomic.AtomicInteger
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,6 +17,7 @@ object ShizukuActivation {
     private const val REQUEST_CODE = 4320
     private var activeArgs: Shizuku.UserServiceArgs? = null
     private var activeConnection: ServiceConnection? = null
+    private val connectionGeneration = AtomicInteger(0)
 
     var connectionStatus by mutableStateOf("尚未连接")
         private set
@@ -23,11 +25,18 @@ object ShizukuActivation {
         private set
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private fun publish(status: String, onResult: (String) -> Unit, ready: Boolean = connectionReady) {
+    private fun publish(
+        status: String,
+        onResult: (String) -> Unit,
+        ready: Boolean = connectionReady,
+        expectedGeneration: Int? = null
+    ) {
         mainHandler.post {
-            connectionStatus = status
-            connectionReady = ready
-            onResult(status)
+            if (expectedGeneration == null || connectionGeneration.get() == expectedGeneration) {
+                connectionStatus = status
+                connectionReady = ready
+                onResult(status)
+            }
         }
     }
 
@@ -69,9 +78,10 @@ object ShizukuActivation {
                 return
             }
             if (activeConnection != null) {
-                publish(if (connectionReady) "独立 Shell 通道已连接" else "独立 Shell 通道正在连接", onResult, connectionReady)
+                publish(if (connectionReady) "独立 Shell 通道已连接" else "独立 Shell 通道正在连接", onResult, connectionReady, connectionGeneration.get())
                 return
             }
+            val token = connectionGeneration.incrementAndGet()
             val args = Shizuku.UserServiceArgs(ComponentName(context, ActivationUserService::class.java))
                 .processNameSuffix("432-audio-activation")
                 .daemon(false)
@@ -83,16 +93,18 @@ object ShizukuActivation {
                         try {
                             val service = IActivationService.Stub.asInterface(binder)
                             val result = service?.runDiagnostics() ?: "UserService Binder 无效"
-                            publish("Shell 通道已连接并保持。$result", onResult, true)
+                            publish("Shell 通道已连接并保持。$result", onResult, true, token)
                         } catch (t: Throwable) {
-                            publish("Shell 通道调用失败：${t.message ?: t.javaClass.simpleName}", onResult, false)
+                            publish("Shell 通道调用失败：${t.message ?: t.javaClass.simpleName}", onResult, false, token)
                         }
                     }.start()
                 }
                 override fun onServiceDisconnected(name: ComponentName?) {
-                    activeArgs = null
-                    activeConnection = null
-                    publish("Shell 通道已断开；请检查 Shizuku 服务是否仍在运行", onResult, false)
+                    if (connectionGeneration.get() == token) {
+                        activeArgs = null
+                        activeConnection = null
+                        publish("Shell 通道已断开；请检查 Shizuku 服务是否仍在运行", onResult, false, token)
+                    }
                 }
             }
             activeArgs = args
@@ -113,6 +125,7 @@ object ShizukuActivation {
             publish("当前没有保持连接的独立通道", onResult, false)
             return
         }
+        connectionGeneration.incrementAndGet()
         try {
             Shizuku.unbindUserService(args, connection, true)
             activeArgs = null
