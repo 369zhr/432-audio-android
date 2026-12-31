@@ -98,10 +98,7 @@ class PlaybackCaptureService : Service() {
             mediaProjection.registerCallback(callback, android.os.Handler(android.os.Looper.getMainLooper()))
             startCapture(mediaProjection, session, startId)
         } catch (t: Throwable) {
-            publishMonitorState(
-                AudioMonitorSnapshot(message = "启动捕获失败：${t.message ?: t.javaClass.simpleName}")
-            )
-            stopCapture(startId)
+            stopCapture(startId, "启动捕获失败：${t.message ?: t.javaClass.simpleName}")
         }
         return START_NOT_STICKY
     }
@@ -232,7 +229,10 @@ class PlaybackCaptureService : Service() {
         captureJob?.invokeOnCompletion { releaseAudioRecord() }
     }
 
-    private fun stopCapture(requestedStartId: Int? = null) {
+    private fun stopCapture(
+        requestedStartId: Int? = null,
+        finalMessage: String = "已停止监测"
+    ) {
         val stopId = requestedStartId ?: activeStartId
         if (!stopping.compareAndSet(false, true)) {
             if (stopId > 0) stopSelf(stopId)
@@ -253,7 +253,7 @@ class PlaybackCaptureService : Service() {
             try { activeProjection.unregisterCallback(callback) } catch (_: Throwable) {}
         }
         try { activeProjection?.stop() } catch (_: Throwable) {}
-        publishMonitorState(AudioMonitorSnapshot(message = "已停止监测"))
+        publishMonitorState(AudioMonitorSnapshot(message = finalMessage))
         stopForeground(STOP_FOREGROUND_REMOVE)
         if (stopId > 0) stopSelf(stopId) else stopSelf()
     }
