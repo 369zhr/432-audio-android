@@ -1,5 +1,12 @@
 package com.example.audi432
 
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import kotlin.math.PI
+import kotlin.math.exp
+import kotlin.math.sin
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -105,7 +112,8 @@ internal fun BellLaboratoryScreen() {
                         }
                     }
                 }
-                Text("分析图表将在真实录音接入后显示；当前不生成虚构频谱。",
+                BellSoundTestPanel()
+                Text("分析图表将在真实录音接入后显示；以下测试音是标准合成信号，不是曾侯乙编钟录音。",
                     color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
             }
             else -> {
@@ -143,5 +151,77 @@ internal fun AudioLaboratoryHome(activity: MainActivity) {
             else OutlinedButton(onClick = { lab = "编钟实验室" }, modifier = Modifier.weight(1f)) { Text("编钟实验室") }
         }
         if (lab == "实时音频") AudioHome(activity) else BellLaboratoryScreen()
+    }
+}
+
+@Composable
+private fun BellSoundTestPanel() {
+    var baseHz by remember { mutableIntStateOf(440) }
+    var harmonicMode by remember { mutableStateOf(true) }
+    var playing by remember { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("标准谐波测试音", style = MaterialTheme.typography.titleLarge)
+            Text("用于检查扬声器、耳机、频率检测与谐波显示。选择基频后播放；可切换纯基音或谐波叠加。")
+            Text("基频：${baseHz} Hz", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(256, 432, 440, 528).forEach { hz ->
+                    if (baseHz == hz) Button(onClick = { baseHz = hz }) { Text("$hz") }
+                    else OutlinedButton(onClick = { baseHz = hz }) { Text("$hz") }
+                }
+            }
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Checkbox(checked = harmonicMode, onCheckedChange = { harmonicMode = it })
+                Text("叠加标准谐波（1f、2f、3f、4f、5f）")
+            }
+            Text(if (harmonicMode) "理论成分：${baseHz}, ${baseHz*2}, ${baseHz*3}, ${baseHz*4}, ${baseHz*5} Hz"
+                else "理论成分：${baseHz} Hz（纯基音）",
+                style = MaterialTheme.typography.bodySmall)
+            Button(onClick = {
+                playing = true
+                Thread {
+                    try { playReferenceSignal(baseHz.toDouble(), harmonicMode) }
+                    finally { playing = false }
+                }.start()
+            }, enabled = !playing) { Text(if (playing) "正在播放…" else "播放测试音（2 秒）") }
+            Text("提示：请先调低音量。频谱峰值可能因扬声器响应、房间反射和检测窗函数而有差异。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+private fun playReferenceSignal(frequency: Double, includeHarmonics: Boolean) {
+    val sampleRate = 44100
+    val durationSeconds = 2
+    val count = sampleRate * durationSeconds
+    val pcm = ShortArray(count)
+    val amplitudes = if (includeHarmonics) doubleArrayOf(1.0, 0.48, 0.28, 0.18, 0.12)
+        else doubleArrayOf(1.0)
+    for (i in 0 until count) {
+        val t = i.toDouble() / sampleRate
+        val attack = (i.toDouble() / (sampleRate * 0.025)).coerceAtMost(1.0)
+        val release = exp(-t / 3.2)
+        var sample = 0.0
+        amplitudes.forEachIndexed { index, amp ->
+            sample += amp * sin(2.0 * PI * frequency * (index + 1) * t)
+        }
+        val normalized = (sample / amplitudes.sum()) * attack * release * 0.72
+        pcm[i] = (normalized * Short.MAX_VALUE).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+    }
+    val track = AudioTrack.Builder()
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+        .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setSampleRate(sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+        .setBufferSizeInBytes(pcm.size * 2)
+        .setTransferMode(AudioTrack.MODE_STATIC).build()
+    try {
+        track.write(pcm, 0, pcm.size)
+        track.play()
+        Thread.sleep(durationSeconds * 1000L + 120L)
+    } finally {
+        try { track.stop() } catch (_: Exception) {}
+        track.release()
     }
 }
