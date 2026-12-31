@@ -1,6 +1,11 @@
 package com.example.audi432
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,7 +24,7 @@ internal fun AudioAppShell(activity: MainActivity) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f)) {
                 labels.forEachIndexed { index, label ->
                     NavigationBarItem(
                         selected = selectedTab == index,
@@ -86,17 +91,12 @@ private fun HomeLanding(
             Text("探索传统音律，理解声音之美", style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Card(
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-        ) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("从五音开始，认识声音的秩序", style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Text("从宫、商、角、徵、羽，到十二律与旋宫变化。你可以先探索传统律学，再进入实时声音实验。",
-                    color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Button(onClick = onOpenTone) { Text("开始探索音律") }
-            }
+        JadeGlassPanel {
+            Text("从五音开始，认识声音的秩序", style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text("从宫、商、角、徵、羽，到十二律与旋宫变化。你可以先探索传统律学，再进入实时声音实验。",
+                color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Button(onClick = onOpenTone) { Text("开始探索音律") }
         }
         Card(shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -189,4 +189,37 @@ private fun StatusLine(label: String, value: String) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+
+/** Restrained translucent jade surface for key brand moments; text remains high-contrast. */
+@Composable
+private fun JadeGlassPanel(content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.96f),
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+                    )
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.58f),
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+                    )
+                ),
+                shape = shape
+            )
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        content = content
+    )
 }
