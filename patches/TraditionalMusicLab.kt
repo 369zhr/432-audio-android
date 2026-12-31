@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -272,10 +273,17 @@ internal fun TraditionalMusicLab() {
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
                                 selectedHistoricalId = scheme.id
-                                ToneSession.setHistoricalScheme(context, scheme.id)
-                                when (scheme.id) {
-                                    HistoricalTuningCatalog.DEFAULT_SCHEME_ID -> change(ToneConfig(LawMode.SANFEN))
-                                    "zhu_zaiyu_equal_temperament" -> change(ToneConfig(LawMode.EQUAL))
+                                if (scheme.implementation == HistoricalImplementation.CALCULATION_CORE) {
+                                    when (scheme.id) {
+                                        HistoricalTuningCatalog.DEFAULT_SCHEME_ID -> {
+                                            change(ToneConfig(LawMode.SANFEN))
+                                            ToneSession.setHistoricalScheme(context, scheme.id)
+                                        }
+                                        "zhu_zaiyu_equal_temperament" -> {
+                                            change(ToneConfig(LawMode.EQUAL))
+                                            ToneSession.setHistoricalScheme(context, scheme.id)
+                                        }
+                                    }
                                 }
                             },
                             colors = CardDefaults.cardColors(
@@ -287,7 +295,7 @@ internal fun TraditionalMusicLab() {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("${index + 1}. ${scheme.name}", modifier = Modifier.weight(1f),
                                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                    Text(if (active) "当前选中" else "进入 ›", color = MaterialTheme.colorScheme.primary,
+                                    Text(if (active) "当前计算" else "查看档案 ›", color = MaterialTheme.colorScheme.primary,
                                         style = MaterialTheme.typography.labelSmall)
                                 }
                                 Text("${scheme.period} · ${scheme.representative ?: "传统基础方法"}",
