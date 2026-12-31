@@ -125,12 +125,12 @@ object ShizukuActivation {
     fun inspectAudioFramework(context: Context, onResult: (String) -> Unit) {
         try {
             if (!Shizuku.pingBinder()) {
-                onResult("Shizuku 未运行，无法读取系统音频诊断信息。")
+                deliver(onResult, "Shizuku 未运行，无法读取系统音频诊断信息。")
                 return
             }
             if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
                 requestPermission()
-                onResult("请先在 Shizuku 中允许本应用，再次读取诊断信息。")
+                deliver(onResult, "请先在 Shizuku 中允许本应用，再次读取诊断信息。")
                 return
             }
             val args = Shizuku.UserServiceArgs(ComponentName(context, ActivationUserService::class.java))
@@ -156,9 +156,9 @@ object ShizukuActivation {
                 }
             }
             Shizuku.bindUserService(args, connection)
-            onResult("正在读取系统音频链路……")
+            deliver(onResult, "正在读取系统音频链路……")
         } catch (t: Throwable) {
-            onResult("诊断启动失败：${t.message ?: t.javaClass.simpleName}")
+            deliver(onResult, "诊断启动失败：${t.message ?: t.javaClass.simpleName}")
         }
     }
 
