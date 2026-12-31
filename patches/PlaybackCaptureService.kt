@@ -147,6 +147,17 @@ class PlaybackCaptureService : Service() {
             throw t
         }
 
+        val released = AtomicBoolean(false)
+        fun releaseAudioRecord() {
+            if (released.compareAndSet(false, true)) {
+                try {
+                    if (audioRecord.recordingState == AudioRecord.RECORDSTATE_RECORDING) audioRecord.stop()
+                } catch (_: Throwable) {}
+                try { audioRecord.release() } catch (_: Throwable) {}
+                if (recorder === audioRecord) recorder = null
+            }
+        }
+
         AudioMonitorState.update(
             AudioMonitorSnapshot(running = true, message = "正在捕获允许共享的媒体音频")
         )
@@ -190,15 +201,15 @@ class PlaybackCaptureService : Service() {
                     )
                 }
             } finally {
-                try { if (audioRecord.recordingState == AudioRecord.RECORDSTATE_RECORDING) audioRecord.stop() } catch (_: Throwable) {}
-                try { audioRecord.release() } catch (_: Throwable) {}
-                if (recorder === audioRecord) recorder = null
+                releaseAudioRecord()
                 if (generation.get() == session && !stopping.get()) {
                     AudioMonitorState.update(AudioMonitorSnapshot(message = "音频采集已结束"))
                     stopSelf(startId)
                 }
             }
         }
+        // Also release if cancellation happens before the coroutine body gets its first CPU slice.
+        captureJob?.invokeOnCompletion { releaseAudioRecord() }
     }
 
     private fun stopCapture() {
