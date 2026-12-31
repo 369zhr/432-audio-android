@@ -10,24 +10,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val Jade = Color(0xFF34534A)
-private val JadeContainer = Color(0xFFDCE9DF)
-private val BronzeAccent = Color(0xFF98764A)
-private val Paper = Color(0xFFF5F1E8)
+private val JadeDeep = Color(0xFF103A3B)
+private val JadeCore = Color(0xFF176B67)
+private val JadeGlow = Color(0xFF62C9B6)
+private val JadeMist = Color(0xFFD0EBE4)
+private val BronzeAccent = Color(0xFFC5A66A)
+private val Paper = Color(0xFFF3F0E7)
 private val PaperSurface = Color(0xFFFFFCF5)
-private val Vermilion = Color(0xFFA65345)
+private val Vermilion = Color(0xFF9A5145)
 private val Ink = Color(0xFF252B27)
 private val MutedInk = Color(0xFF656B63)
 private val SuccessGreen = Color(0xFF567A61)
 
 private val ArchiveLightColors = lightColorScheme(
-    primary = Jade,
+    primary = JadeCore,
     onPrimary = Color.White,
-    primaryContainer = JadeContainer,
-    onPrimaryContainer = Color(0xFF1E382F),
+    primaryContainer = JadeMist,
+    onPrimaryContainer = Color(0xFF103A3B),
     secondary = BronzeAccent,
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE8DDC9),
+    onSecondary = Color(0xFF292216),
+    secondaryContainer = Color(0xFFE9DFC9),
     onSecondaryContainer = Ink,
     tertiary = Vermilion,
     onTertiary = Color.White,
@@ -35,30 +37,30 @@ private val ArchiveLightColors = lightColorScheme(
     onBackground = Ink,
     surface = PaperSurface,
     onSurface = Ink,
-    surfaceVariant = Color(0xFFEAE5D9),
+    surfaceVariant = Color(0xFFE4EDE7),
     onSurfaceVariant = MutedInk,
-    outline = Color(0xFFD4CDBF),
+    outline = Color(0xFFB7CEC5),
     error = Vermilion
 )
 
 private val ArchiveDarkColors = darkColorScheme(
-    primary = Color(0xFFB5C9B9),
-    onPrimary = Color(0xFF20352C),
-    primaryContainer = Color(0xFF293D35),
-    onPrimaryContainer = JadeContainer,
-    secondary = Color(0xFFD6B887),
-    onSecondary = Color(0xFF2A251B),
+    primary = JadeGlow,
+    onPrimary = Color(0xFF062C2A),
+    primaryContainer = Color(0xFF174B48),
+    onPrimaryContainer = Color(0xFFD0F1E8),
+    secondary = Color(0xFFD8BC89),
+    onSecondary = Color(0xFF302617),
     secondaryContainer = Color(0xFF51452F),
     onSecondaryContainer = Color(0xFFF0E4CC),
     tertiary = Color(0xFFE2A095),
     onTertiary = Color(0xFF3B211D),
-    background = Color(0xFF171D1A),
-    onBackground = Color(0xFFE8E9DF),
-    surface = Color(0xFF222A26),
-    onSurface = Color(0xFFE8E9DF),
-    surfaceVariant = Color(0xFF303A34),
-    onSurfaceVariant = Color(0xFFB9C0B5),
-    outline = Color(0xFF4A554D),
+    background = Color(0xFF0B2021),
+    onBackground = Color(0xFFE4F0E9),
+    surface = Color(0xFF132D2D),
+    onSurface = Color(0xFFE4F0E9),
+    surfaceVariant = Color(0xFF204342),
+    onSurfaceVariant = Color(0xFFB5CEC5),
+    outline = Color(0xFF42615B),
     error = Color(0xFFE2A095)
 )
 
@@ -71,7 +73,7 @@ private val ArchiveShapes = Shapes(
 )
 
 /**
- * Shared visual language for the Zhonghua Music Lab product direction.
+ * Shared Oriental Liquid Jade visual language for the Zhonghua Music Lab product direction.
  * The palette is centralized here so screens do not define unrelated colors.
  */
 @Composable
