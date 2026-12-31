@@ -36,7 +36,7 @@ class PlaybackCaptureService : Service() {
     private var captureJob: Job? = null
     private var projection: MediaProjection? = null
     private var projectionCallback: MediaProjection.Callback? = null
-    private var recorder: AudioRecord? = null
+    @Volatile private var recorder: AudioRecord? = null
     private val stopping = AtomicBoolean(true)
     private val generation = AtomicInteger(0)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -68,6 +68,12 @@ class PlaybackCaptureService : Service() {
         }
         if (resultCode == 0 || data == null) {
             publishMonitorState(AudioMonitorSnapshot(message = "缺少系统捕获授权"))
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
+        if (Build.VERSION.SDK_INT < 29) {
+            publishMonitorState(AudioMonitorSnapshot(message = "系统播放音频捕获需要 Android 10 或更高版本"))
             stopSelf(startId)
             return START_NOT_STICKY
         }
