@@ -1,0 +1,35 @@
+package com.example.audi432
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.sin
+
+class FrequencyAnalyzerTest {
+    private fun sine(frequencyHz: Double, sampleRate: Int = 48_000, size: Int = 4096): ShortArray =
+        ShortArray(size) { index ->
+            (sin(2.0 * PI * frequencyHz * index / sampleRate) * 12_000.0).toInt().toShort()
+        }
+
+    @Test fun zeroPaddedFftMeasuresReferenceFrequenciesWithinTwentyMillihertz() {
+        listOf(87.0, 88.0, 256.0, 369.0, 417.0, 432.0, 440.0, 528.0, 639.0, 963.0).forEach { expected ->
+            val reading = FrequencyAnalyzer.dominantFrequency(sine(expected), 48_000)
+            assertNotNull("No reading for $expected Hz", reading)
+            assertEquals("Frequency error at $expected Hz", expected, reading!!.dominantFrequencyHz, 0.02)
+        }
+    }
+
+    @Test fun analyzerKeepsSpectrumAndConfidenceInValidRanges() {
+        val reading = FrequencyAnalyzer.dominantFrequency(sine(432.0), 48_000)!!
+        assertEquals(72, reading.spectrum.size)
+        assertTrue(reading.confidence in 0.0..1.0)
+        assertTrue(reading.spectrum.all { it in 0f..1f })
+    }
+
+    @Test fun silenceDoesNotProduceAFakeFrequency() {
+        assertNull(FrequencyAnalyzer.dominantFrequency(ShortArray(4096), 48_000))
+    }
+}
