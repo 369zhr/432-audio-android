@@ -28,12 +28,13 @@ import androidx.compose.ui.unit.dp
  */
 object BrandMaterials {
     // Verdigris Liquid Jade — deep, saturated, flowing.
-    val JadeShadow = Color(0xFF092522)
-    val JadeDeep = Color(0xFF123D35)
-    val JadeCore = Color(0xFF205D4E)
-    val JadeFlow = Color(0xFF39816A)
-    val JadeTranslucence = Color(0xFF83B99A)
-    val BronzeInclusion = Color(0xFFA58B5C)
+    val JadeShadow = Color(0xFF10352F)
+    val JadeDeep = Color(0xFF185849)
+    val JadeCore = Color(0xFF287661)
+    val JadeFlow = Color(0xFF4C997A)
+    val JadeTranslucence = Color(0xFF8BC5A2)
+    val JadeHighlight = Color(0xFFC5E5CE)
+    val BronzeInclusion = Color(0xFFAD9668)
 
     // Cyan Liquid Glass — separate cool-glass identity.
     val CyanDeep = Color(0xFF164653)
@@ -71,20 +72,20 @@ private val ArchiveLightColors = lightColorScheme(
 
 private val ArchiveDarkColors = darkColorScheme(
     primary = BrandMaterials.JadeTranslucence,
-    onPrimary = Color(0xFF092522),
+    onPrimary = Color(0xFF10352F),
     primaryContainer = BrandMaterials.JadeDeep,
-    onPrimaryContainer = Color(0xFFE0F1E7),
+    onPrimaryContainer = Color(0xFFE5F3E9),
     secondary = Color(0xFFC9B17D),
     onSecondary = Color(0xFF302617),
     secondaryContainer = Color(0xFF51452F),
     onSecondaryContainer = Color(0xFFF0E4CC),
     tertiary = Color(0xFFE2A095),
     onTertiary = Color(0xFF3B211D),
-    background = Color(0xFF071B19),
+    background = Color(0xFF0D2521),
     onBackground = Color(0xFFE5EEE8),
-    surface = Color(0xFF102823),
+    surface = Color(0xFF15342D),
     onSurface = Color(0xFFE5EEE8),
-    surfaceVariant = Color(0xFF193A32),
+    surfaceVariant = Color(0xFF20463A),
     onSurfaceVariant = Color(0xFFB7C9BF),
     outline = Color(0xFF3C6255),
     error = Color(0xFFE2A095)
@@ -136,8 +137,8 @@ fun BronzeLiquidJadePanel(
                     colors = listOf(
                         BrandMaterials.JadeDeep,
                         BrandMaterials.JadeCore,
-                        BrandMaterials.JadeShadow,
-                        BrandMaterials.JadeDeep
+                        BrandMaterials.JadeDeep,
+                        BrandMaterials.JadeShadow
                     )
                 )
             )
@@ -145,10 +146,10 @@ fun BronzeLiquidJadePanel(
                 width = 1.dp,
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        BrandMaterials.JadeTranslucence.copy(alpha = 0.62f),
-                        BrandMaterials.BronzeInclusion.copy(alpha = 0.48f),
-                        BrandMaterials.JadeFlow.copy(alpha = 0.30f),
-                        BrandMaterials.JadeShadow.copy(alpha = 0.72f)
+                        BrandMaterials.JadeTranslucence.copy(alpha = 0.42f),
+                        BrandMaterials.JadeFlow.copy(alpha = 0.24f),
+                        BrandMaterials.BronzeInclusion.copy(alpha = 0.16f),
+                        BrandMaterials.JadeShadow.copy(alpha = 0.58f)
                     )
                 ),
                 shape = shape
@@ -161,8 +162,8 @@ fun BronzeLiquidJadePanel(
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
-                            BrandMaterials.JadeTranslucence.copy(alpha = 0.20f),
-                            BrandMaterials.JadeFlow.copy(alpha = 0.08f),
+                            BrandMaterials.JadeTranslucence.copy(alpha = 0.16f),
+                            BrandMaterials.JadeFlow.copy(alpha = 0.10f),
                             Color.Transparent
                         )
                     )
@@ -174,9 +175,9 @@ fun BronzeLiquidJadePanel(
                 .background(
                     Brush.linearGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.055f),
+                            BrandMaterials.JadeHighlight.copy(alpha = 0.10f),
                             Color.Transparent,
-                            BrandMaterials.BronzeInclusion.copy(alpha = 0.045f)
+                            BrandMaterials.BronzeInclusion.copy(alpha = 0.018f)
                         )
                     )
                 )
