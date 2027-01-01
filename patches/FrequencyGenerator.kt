@@ -206,7 +206,7 @@ private class TuningDspProbe(private val onReading: (Double?) -> Unit) {
         running = true
         val worker = Thread({
             var phase = 0.0
-            val input = ShortArray(4096)
+            val input = ShortArray(16_384)
             try {
                 audio.play()
                 while (running) {
@@ -218,7 +218,7 @@ private class TuningDspProbe(private val onReading: (Double?) -> Unit) {
                     }
                     dsp.setPitchRatio(ToneSession.audioPitchRatio.coerceIn(0.5, 2.0))
                     val output = dsp.process(input)
-                    if (output.size >= 1024) {
+                    if (output.size >= 8192) {
                         val reading = FrequencyAnalyzer.dominantFrequency(output, rate, 100.0, 1000.0)?.dominantFrequencyHz
                         if (reading != null) mainHandler.post { if (running) onReading(reading) }
                     }
