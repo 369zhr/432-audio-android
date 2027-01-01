@@ -140,4 +140,21 @@ class TraditionalToneEngineTest {
         }
     }
 
+
+    @Test fun sanfenBaseGongMatchesTraditionalFiveToneRatios() {
+        val scale = TuningEngine.pentatonic(ToneConfig(LawMode.SANFEN, 256f, 0))
+        val expected = listOf(256.0, 288.0, 324.0, 384.0, 432.0)
+        scale.zip(expected).forEach { (pitch, hz) ->
+            assertEquals(hz, pitch.frequencyHz, 1e-6)
+        }
+    }
+
+    @Test fun equalTemperamentBaseGongUsesTheExpectedPentatonicSemitoneSteps() {
+        val scale = TuningEngine.pentatonic(ToneConfig(LawMode.EQUAL, 256f, 0))
+        val steps = listOf(0, 2, 4, 7, 9)
+        scale.zip(steps).forEach { (pitch, step) ->
+            assertEquals(256.0 * 2.0.pow(step / 12.0), pitch.frequencyHz, 1e-6)
+        }
+    }
+
 }
