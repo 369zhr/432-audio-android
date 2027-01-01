@@ -180,6 +180,18 @@ jobs:
                           style = MaterialTheme.typography.bodySmall
                       )
                   }
+                  monitor.fundamentalFrequencyHz?.let { fundamental ->
+                      Text(
+                          "实验性周期基频估计：%.2f Hz · 周期性评分 %.0f%%".format(
+                              fundamental, (monitor.periodicityConfidence ?: 0.0) * 100.0
+                          ),
+                          style = MaterialTheme.typography.bodySmall
+                      )
+                      Text(
+                          "注意：该估计假设单一有音高声源；复音或双音编钟中可能不成立，不参与主峰偏差判定。",
+                          style = MaterialTheme.typography.bodySmall
+                      )
+                  }
                   if (monitor.spectralPeaks.isNotEmpty()) {
                       Text("频谱成分（不是音符识别）", style = MaterialTheme.typography.labelMedium)
                       monitor.spectralPeaks.take(6).forEachIndexed { index, peak ->
