@@ -68,6 +68,29 @@ class FrequencyAnalyzerTest {
         assertEquals(440.0, reading!!.dominantFrequencyHz, 0.05)
     }
 
+    @Test fun yinEstimatorFindsWeakFundamentalBelowStrongerSecondHarmonic() {
+        val sampleRate = 48_000
+        val samples = ShortArray(4096) { index ->
+            val t = index.toDouble() / sampleRate
+            val weakFundamental = sin(2.0 * PI * 220.0 * t) * 2_500.0
+            val strongSecondHarmonic = sin(2.0 * PI * 440.0 * t) * 10_000.0
+            (weakFundamental + strongSecondHarmonic).toInt().toShort()
+        }
+        val reading = FrequencyAnalyzer.estimateMonophonicFundamental(samples, sampleRate)
+        assertNotNull("YIN should recover the 220 Hz waveform period", reading)
+        assertEquals(220.0, reading!!, 1.0)
+    }
+
+    @Test fun yinEstimatorKeepsPureToneAtItsActualFundamental() {
+        val reading = FrequencyAnalyzer.estimateMonophonicFundamental(sine(440.0), 48_000)
+        assertNotNull(reading)
+        assertEquals(440.0, reading!!, 1.0)
+    }
+
+    @Test fun yinEstimatorRejectsSilence() {
+        assertNull(FrequencyAnalyzer.estimateMonophonicFundamental(ShortArray(4096), 48_000))
+    }
+
     @Test fun silenceDoesNotProduceAFakeFrequency() {
         assertNull(FrequencyAnalyzer.dominantFrequency(ShortArray(4096), 48_000))
     }
