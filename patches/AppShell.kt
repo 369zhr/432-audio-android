@@ -69,7 +69,6 @@ internal fun AudioAppShell(activity: MainActivity) {
                     Text("我的", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
                     Text("连接管理、使用帮助与应用信息", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     ActivationCenter()
-                    GlobalOutputEqualizerCard()
                     WirelessDebuggingGuide()
                     Card(shape = RoundedCornerShape(20.dp)) {
                         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -165,40 +164,5 @@ private fun StatusLine(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-
-
-@Composable
-private fun GlobalOutputEqualizerCard() {
-    var enabled by remember { mutableStateOf(false) }
-    var gain by remember { mutableFloatStateOf(0f) }
-    var status by remember { mutableStateOf("尚未启用") }
-    Card(shape = RoundedCornerShape(20.dp)) {
-        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("全局输出效果 · 简易验证", style = MaterialTheme.typography.titleLarge)
-            Text("尝试通过 Android AudioEffect 的 session 0 控制设备输出混音均衡器。设备或系统可能拒绝或限制此接口。",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("注意：这是全局均衡器接入探针，不是变调器；不会把五音目标移调到其他应用。实际覆盖范围必须真机测量。",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(status, style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
-                    status = GlobalOutputEqualizer.enable()
-                    enabled = status.contains("已请求启用")
-                    if (enabled) status = GlobalOutputEqualizer.setGainDb(gain)
-                }) { Text("启用输出效果") }
-                OutlinedButton(onClick = {
-                    status = GlobalOutputEqualizer.disable()
-                    enabled = false
-                }) { Text("关闭") }
-            }
-            Text("全频段增益：${"%.1f".format(gain)} dB")
-            Slider(value = gain, onValueChange = {
-                gain = it
-                if (enabled) status = GlobalOutputEqualizer.setGainDb(it)
-            }, valueRange = -9f..9f, enabled = enabled)
-        }
     }
 }
