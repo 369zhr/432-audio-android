@@ -39,10 +39,10 @@ class ActivationUserService : IActivationService.Stub() {
         val configScript = """
             for root in /vendor/etc /odm/etc /system/etc; do
               [ -d "$root" ] || continue
-              find "$root" -type f \( -name 'audio_effects.xml' -o -name 'audio_effects_config.xml' -o -name 'audio_effects*.xml' \) 2>/dev/null
+              find "\$root" -type f \( -name 'audio_effects.xml' -o -name 'audio_effects_config.xml' -o -name 'audio_effects*.xml' \) 2>/dev/null
             done | while IFS= read -r f; do
-              echo "=== $f"
-              grep -niE 'libraries|library|effects|effect|uuid|postprocess|stream|apply|path' "$f" 2>/dev/null | head -n 100
+              echo "=== \$f"
+              grep -niE 'libraries|library|effects|effect|uuid|postprocess|stream|apply|path' "\$f" 2>/dev/null | head -n 100
             done
         """.trimIndent()
 
@@ -103,19 +103,19 @@ class ActivationUserService : IActivationService.Stub() {
     }
 
     private fun execute(spec: CommandSpec): String {
-        var process: Process? = null
+        var process: java.lang.Process? = null
         var stdout: CompletableFuture<List<String>>? = null
         var stderr: CompletableFuture<List<String>>? = null
         return try {
-            process = Runtime.getRuntime().exec(spec.args)
-            val active = process
+            val active = Runtime.getRuntime().exec(spec.args)
+            process = active
             stdout = CompletableFuture.supplyAsync { readLines(active.inputStream) }
             stderr = CompletableFuture.supplyAsync { readLines(active.errorStream) }
 
             if (!active.waitFor(spec.timeoutSeconds, TimeUnit.SECONDS)) {
                 active.destroyForcibly()
-                stdout.cancel(true)
-                stderr.cancel(true)
+                stdout?.cancel(true)
+                stderr?.cancel(true)
                 return "命令超时（${spec.timeoutSeconds} 秒）：${spec.args.joinToString(" ")}"
             }
 
