@@ -25,6 +25,8 @@ data class AudioMonitorSnapshot(
     val outputConfidence: Double? = null,
     val spectrum: List<Float> = emptyList(),
     val spectralPeaks: List<SpectralPeak> = emptyList(),
+    /** Mathematical harmonic-family hypothesis; not a physical source or note identification. */
+    val harmonicGroup: HarmonicGroupEstimate? = null,
     val spectralTracks: List<SpectralTrack> = emptyList(),
     val targetPitchName: String? = null,
     val targetFrequencyHz: Double? = null,
