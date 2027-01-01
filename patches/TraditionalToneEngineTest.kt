@@ -90,6 +90,22 @@ class TraditionalToneEngineTest {
         assertTrue(first.pentatonic[0].frequencyHz != changed.pentatonic[0].frequencyHz)
     }
 
+    @Test fun activatingHistoricalSchemePreservesUserAnchorAndGongPosition() {
+        val current = ToneConfig(LawMode.SANFEN, 432f, 7)
+        val equal = ToneSessionRules.configForHistoricalScheme(current, "zhu_zaiyu_equal_temperament")
+        assertEquals(ToneConfig(LawMode.EQUAL, 432f, 7), equal)
+        val sanfen = ToneSessionRules.configForHistoricalScheme(
+            ToneConfig(LawMode.EQUAL, 300f, 4), HistoricalTuningCatalog.DEFAULT_SCHEME_ID
+        )
+        assertEquals(ToneConfig(LawMode.SANFEN, 300f, 4), sanfen)
+    }
+
+    @Test fun nonExecutableHistoricalSchemeCannotChangeTheCalculationConfiguration() {
+        val current = ToneConfig(LawMode.EQUAL, 432f, 7)
+        assertNull(ToneSessionRules.configForHistoricalScheme(current, "jing_fang_sixty_lu"))
+        assertNull(ToneSessionRules.configForHistoricalScheme(current, "unknown_scheme"))
+    }
+
     @Test fun executableHistoricalSchemesAreMappedToTheirMatchingCalculationSystems() {
         val sanfen = HistoricalTuningCatalog.findById(HistoricalTuningCatalog.DEFAULT_SCHEME_ID)
         val equal = HistoricalTuningCatalog.findById("zhu_zaiyu_equal_temperament")
