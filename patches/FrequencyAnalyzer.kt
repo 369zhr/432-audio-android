@@ -6,6 +6,12 @@ import kotlin.math.ln
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+/**
+ * confidence is a peak-concentration score within the configured analysis band,
+ * not a calibrated probability that the reported frequency is the signal's
+ * fundamental. A strong harmonic or one component of a polyphonic signal can
+ * legitimately receive a high score.
+ */
 data class FrequencyReading(
     val dominantFrequencyHz: Double,
     val peakMagnitude: Double,
@@ -77,8 +83,9 @@ object FrequencyAnalyzer {
         } else 0.0
         val frequency = (peakBin + offset) * binHz
 
-        // Zero padding increases the number of bins; compensate so confidence
-        // remains comparable to the original unpadded spectrum.
+        // This is a relative peak-concentration score, not a probability.
+        // Zero padding increases the number of bins; compensate so the score
+        // remains roughly comparable to the original unpadded spectrum.
         val confidence = (peakPower / maxOf(totalPower, 1e-12) * ZERO_PADDING_FACTOR)
             .coerceIn(0.0, 1.0)
 
