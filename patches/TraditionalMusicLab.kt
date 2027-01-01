@@ -27,11 +27,6 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private data class ToneProfile(
-    val name: String,
-    val config: ToneConfig
-)
-
 /** Compatibility facade. All calculations live in TuningEngine. */
 internal object TraditionalToneEngine {
     val l吕Names: List<String> get() = TuningEngine.luNames
@@ -483,24 +478,33 @@ private fun saveActiveToneConfig(context: Context, config: ToneConfig) {
         .apply()
 }
 
-private fun loadToneProfiles(context: Context): List<ToneProfile> = try {
-    val array = JSONArray(context.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).getString("profiles", "[]"))
-    (0 until array.length()).map { i ->
-        val item = array.getJSONObject(i)
-        ToneProfile(
-            item.getString("name"),
-            ToneConfig(
-                if (item.optString("law") == "EQUAL") LawMode.EQUAL else LawMode.SANFEN,
-                item.optDouble("hz", 256.0).toFloat(),
-                item.optInt("gong", 0).coerceIn(0, 11)
+private fun loadToneProfiles(context: Context): List<ToneProfile> {
+    val raw = context.getSharedPreferences("tone_lab", Context.MODE_PRIVATE)
+        .getString("profiles", "[]") ?: "[]"
+    val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
+    val profiles = mutableListOf<ToneProfile>()
+    for (i in 0 until array.length()) {
+        // One damaged preset must not erase every other user-created preset.
+        val profile = runCatching {
+            val item = array.getJSONObject(i)
+            ToneProfile(
+                item.getString("name"),
+                ToneConfig(
+                    if (item.optString("law") == "EQUAL") LawMode.EQUAL else LawMode.SANFEN,
+                    item.optDouble("hz", 256.0).toFloat(),
+                    item.optInt("gong", 0)
+                )
             )
-        )
+        }.getOrNull()?.let(ToneProfileRules::normalize)
+        if (profile != null) profiles.add(profile)
     }
-} catch (_: Exception) { emptyList() }
+    return profiles
+}
 
 private fun saveToneProfiles(context: Context, profiles: List<ToneProfile>) {
     val array = JSONArray()
-    profiles.forEach { profile ->
+    profiles.forEach { rawProfile ->
+        val profile = ToneProfileRules.normalize(rawProfile) ?: return@forEach
         array.put(JSONObject().apply {
             put("name", profile.name)
             put("law", profile.config.law.name)
@@ -508,5 +512,6 @@ private fun saveToneProfiles(context: Context, profiles: List<ToneProfile>) {
             put("gong", profile.config.gongIndex)
         })
     }
-    context.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit().putString("profiles", array.toString()).apply()
+    context.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit()
+        .putString("profiles", array.toString()).apply()
 }
