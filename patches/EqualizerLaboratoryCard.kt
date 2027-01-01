@@ -15,7 +15,7 @@ internal fun EqualizerLaboratoryCard() {
     var settings by remember(context) { mutableStateOf(AudioDspSettings.load(context)) }
     var peqExpanded by remember { mutableStateOf(false) }
     var globalEnabled by remember { mutableStateOf(false) }
-    var globalStatus by remember { mutableStateOf("设备级输出均衡器尚未启用") }
+    var globalStatus by remember { mutableStateOf("Session 0 EQ 实例尚未创建") }
 
     fun apply(next: EqSettings, updateDevice: Boolean = true) {
         settings = next.normalized()
@@ -201,8 +201,8 @@ internal fun EqualizerLaboratoryCard() {
             Divider()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("尝试设备级全局 EQ", style = MaterialTheme.typography.titleMedium)
-                    Text("Android Session 0 · 16 段 DynamicsProcessing",
+                    Text("尝试 Session 0 输出 EQ", style = MaterialTheme.typography.titleMedium)
+                    Text("系统输出效果实例 · 16 段 DynamicsProcessing（覆盖范围待验证）",
                         style = MaterialTheme.typography.bodySmall)
                 }
                 Switch(
@@ -214,14 +214,14 @@ internal fun EqualizerLaboratoryCard() {
                         } else {
                             GlobalOutputEqualizer.disable()
                             globalEnabled = false
-                            globalStatus = "设备级输出均衡器已释放"
+                            globalStatus = "Session 0 EQ 实例已释放"
                         }
                     }
                 )
             }
             Text(globalStatus, style = MaterialTheme.typography.bodySmall)
             Text(
-                "Session 0 实例创建并启用，不等于系统已把它挂到全部输出设备。PEQ 的中心频率/Q 只在本应用 PCM DSP 链路中完整执行；系统级接口这里只能提交 16 段 EQ。最终仍需独立回采验证。",
+                "Session 0 实例创建并启用，不等于系统已把它挂到全部输出设备，也不等于其他应用的声音经过此效果。PEQ 的中心频率/Q 只在本应用 PCM DSP 链路中完整执行；系统接口这里只能提交 16 段 EQ。最终仍需独立回采验证。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

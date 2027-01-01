@@ -75,7 +75,7 @@ internal fun JadeHomeScreen(onOpenTone: () -> Unit, onOpenLab: () -> Unit, onOpe
             Column(horizontalAlignment = Alignment.End) {
                 Text(if (liquid) "◈" else "◇", color = textGold, fontSize = 25.sp,
                     modifier = Modifier.clip(CircleShape).clickable { themeController.selectMode(if (liquid) JadeThemeMode.SOLID else JadeThemeMode.LIQUID) }.padding(horizontal = 10.dp, vertical = 3.dp))
-                Text(if (liquid) "玉液流光" else "温玉凝章", color = jadeLight, fontSize = 9.sp)
+                Text(if (liquid) "青铜绿液态玉" else "青铜绿玉石", color = jadeLight, fontSize = 8.sp)
             }
         }
 

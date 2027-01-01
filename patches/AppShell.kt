@@ -68,6 +68,7 @@ internal fun AudioAppShell(activity: MainActivity) {
                 ) {
                     Text("我的", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
                     Text("连接管理、使用帮助与应用信息", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ThemeAppearanceSettings()
                     ActivationCenter()
                     WirelessDebuggingGuide()
                     Card(shape = RoundedCornerShape(20.dp)) {
@@ -169,5 +170,42 @@ private fun StatusLine(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun ThemeAppearanceSettings() {
+    val controller = LocalJadeThemeController.current
+    Card(shape = RoundedCornerShape(20.dp)) {
+        Column(
+            Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("外观主题", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(
+                "两套独立的青铜绿玉质主题。切换只改变视觉呈现，不会改变音律参数或音频处理状态。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = controller.mode == JadeThemeMode.LIQUID,
+                    onClick = { controller.selectMode(JadeThemeMode.LIQUID) },
+                    label = { Text("青铜绿液态玉") }
+                )
+                FilterChip(
+                    selected = controller.mode == JadeThemeMode.SOLID,
+                    onClick = { controller.selectMode(JadeThemeMode.SOLID) },
+                    label = { Text("青铜绿玉石") }
+                )
+            }
+            Text(
+                if (controller.mode == JadeThemeMode.LIQUID)
+                    "当前：青铜绿液态玉 · 温润半透明、内部流光与层次透光。"
+                else
+                    "当前：青铜绿玉石 · 沉稳凝实、天然石质纹理与克制的古铜细节。",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
     }
 }
