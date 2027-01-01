@@ -108,4 +108,11 @@ internal object TuningEngine {
             PitchSelectionKind.FIVE_TONE -> pentatonic(config)[index.coerceIn(0, 4)]
             PitchSelectionKind.TWELVE_LU -> snapshot(config).twelveLus[index.coerceIn(0, 11)]
         }
+
+    fun selectedPitch(snapshot: ToneSessionSnapshot): TuningPitch = selectedPitch(
+        snapshot.config,
+        snapshot.pitchSelectionKind,
+        if (snapshot.pitchSelectionKind == PitchSelectionKind.FIVE_TONE) snapshot.selectedToneIndex
+        else snapshot.selectedLyuIndex
+    )
 }

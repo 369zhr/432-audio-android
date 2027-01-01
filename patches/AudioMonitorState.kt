@@ -20,6 +20,7 @@ data class AudioMonitorSnapshot(
     val outputFrequencyHz: Double? = null,
     val outputConfidence: Double? = null,
     val spectrum: List<Float> = emptyList(),
+    val spectralPeaks: List<SpectralPeak> = emptyList(),
     val targetPitchName: String? = null,
     val targetFrequencyHz: Double? = null,
     val deviationCents: Double? = null,

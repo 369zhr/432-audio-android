@@ -196,7 +196,7 @@ class PlaybackCaptureService : Service() {
                         val reading = FrequencyAnalyzer.dominantFrequency(pcm, sampleRate)
                         // Read the same shared target used by the Five-tone / Twelve-lü UI.
                         // This compares the captured strongest spectral peak, not a guaranteed fundamental.
-                        val target = ToneSession.currentPitch
+                        val target = ToneSession.audioTargetPitch
                         val deviation = reading?.let {
                             TuningEngine.deviationCents(it.dominantFrequencyHz, target.frequencyHz)
                         }
@@ -207,6 +207,7 @@ class PlaybackCaptureService : Service() {
                                     inputFrequencyHz = reading?.dominantFrequencyHz,
                                     inputConfidence = reading?.confidence,
                                     spectrum = reading?.spectrum ?: emptyList(),
+                                    spectralPeaks = reading?.spectralPeaks ?: emptyList(),
                                     targetPitchName = target.name,
                                     targetFrequencyHz = target.frequencyHz,
                                     deviationCents = deviation,

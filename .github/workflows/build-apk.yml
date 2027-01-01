@@ -179,6 +179,17 @@ jobs:
                           style = MaterialTheme.typography.bodySmall
                       )
                   }
+                  if (monitor.spectralPeaks.isNotEmpty()) {
+                      Text("频谱成分（不是音符识别）", style = MaterialTheme.typography.labelMedium)
+                      monitor.spectralPeaks.take(6).forEachIndexed { index, peak ->
+                          Text(
+                              "峰 ${index + 1}：%.2f Hz · 相对幅度 %.0f%%".format(
+                                  peak.frequencyHz, peak.relativeMagnitude * 100.0
+                              ),
+                              style = MaterialTheme.typography.bodySmall
+                          )
+                      }
+                  }
                   Text(monitor.message, style = MaterialTheme.typography.bodySmall)''',
               1
           )
