@@ -2,10 +2,11 @@ package com.example.audi432
 
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.Equalizer
+import android.os.Build
 
 /**
- * Read-only inventory of effects exposed by the Android audio framework.
- * Descriptor names alone cannot prove that an effect changes pitch.
+ * Read-only inventory of effects exposed by Android's audio framework.
+ * Descriptor metadata is capability evidence only; it never proves active processing.
  */
 object GlobalAudioEffectInventory {
     fun scan(): String {
@@ -24,26 +25,40 @@ object GlobalAudioEffectInventory {
                 listOf("pitch", "pitch shift", "pitch-shift", "transpos", "frequency shift", "time stretch")
                     .any(searchable::contains)
             }
+            val postProcessing = sorted.filter {
+                it.connectMode == AudioEffect.EFFECT_POST_PROCESSING
+            }
 
             buildString {
-                append("发现 ${effects.size} 个系统音效描述。\n")
+                append("Android API ${Build.VERSION.SDK_INT} · 发现 ${effects.size} 个系统音效描述。\n")
                 append(sessionZeroProbe).append("\n\n")
-                if (candidates.isEmpty()) {
-                    append("按名称未发现明确的音高变换候选。\n")
-                    append("注意：厂商效果器可能使用非描述性名称；需结合 UUID、厂商资料和实际试听验证。\n")
+                append("输出流/设备后处理模式：${postProcessing.size} 项。\n")
+                if (postProcessing.isEmpty()) {
+                    append("未枚举到 connectMode=Post Processing 的效果。\n")
                 } else {
-                    append("名称疑似音高变换候选：\n")
+                    postProcessing.forEach {
+                        append("• ${it.name}（${it.implementor}）\n")
+                        append("  type=${it.type}；uuid=${it.uuid}\n")
+                    }
+                }
+                append("\n名称疑似音高变换候选：${candidates.size} 项。\n")
+                if (candidates.isEmpty()) {
+                    append("按名称未发现明确的 Pitch Shift 候选。\n")
+                } else {
                     candidates.forEach {
-                        append("• ${it.name}（${it.implementor}） UUID=${it.uuid}\n")
+                        append("• ${it.name}（${it.implementor}） connect=${it.connectMode}\n")
+                        append("  type=${it.type}；uuid=${it.uuid}\n")
                     }
                 }
                 append("\n系统效果清单（含类型 UUID、实例 UUID 和连接模式）：\n")
-                sorted.take(32).forEach {
+                sorted.take(40).forEach {
                     append("• ${it.name}（${it.implementor}）\n")
                     append("  type=${it.type}；uuid=${it.uuid}；connect=${it.connectMode}\n")
                 }
-                if (sorted.size > 32) append("……其余 ${sorted.size - 32} 项略。\n")
-                append("\n此扫描会枚举描述，并短暂创建 Session 0 EQ 实例进行能力探测；不会启用效果或修改参数。发现 EQ / DynamicsProcessing 不代表具备 Pitch Shift。")
+                if (sorted.size > 40) append("……其余 ${sorted.size - 40} 项略。\n")
+                append("\n判读边界：Post Processing 只说明效果声明了输出流/设备后处理连接模式，不代表它是变调器，也不代表当前输出已挂载。")
+                append(" Session 0 EQ 探测只验证实例能否创建；Android 已将把 Insert 效果挂到全局输出混音的做法标记为弃用。")
+                append(" 本扫描不会启用效果、修改参数或改变音频路由。")
             }
         } catch (error: Throwable) {
             "系统音效枚举失败：${error.javaClass.simpleName}: ${error.message ?: "未知错误"}"
@@ -52,8 +67,7 @@ object GlobalAudioEffectInventory {
 
     /**
      * Briefly creates (but never enables or changes) the standard global-mix
-     * Equalizer instance to check whether session 0 can be opened on this device.
-     * This is only an API/control probe, not proof that every output is processed.
+     * Equalizer instance. This is only an API/control probe, not proof of routing.
      */
     private fun probeSessionZero(): String {
         var equalizer: Equalizer? = null
