@@ -28,8 +28,11 @@ internal enum class PitchSelectionKind { FIVE_TONE, TWELVE_LU }
 internal object TuningEngine {
     val luNames = listOf("黄钟", "大吕", "太簇", "夹钟", "姑洗", "仲吕", "蕤宾", "林钟", "夷则", "南吕", "无射", "应钟")
     val fiveToneNames = listOf("宫", "商", "角", "徵", "羽")
-    private val sanfenScaleRatios = listOf(1.0, 9.0 / 8.0, 81.0 / 64.0, 3.0 / 2.0, 27.0 / 16.0)
-    private val generationRatios = listOf(1.0, 3.0 / 2.0, 9.0 / 8.0, 27.0 / 16.0, 81.0 / 64.0)
+    // Pentatonic degrees in the ordered twelve-lü pitch-class cycle.
+    // The selected gong rotates this fixed five-note collection through the
+    // active law; sanfen intervals therefore retain their non-equal spacing.
+    private val pentatonicLyuSteps = listOf(0, 2, 4, 7, 9)
+    private val generationToneIndices = listOf(0, 3, 1, 4, 2)
     private val generationLuOrder = listOf("黄钟", "林钟", "太簇", "南吕", "姑洗", "应钟", "蕤宾", "大吕", "夷则", "夹钟", "无射", "仲吕")
 
     fun ratios(law: LawMode): List<Double> {
@@ -66,28 +69,25 @@ internal object TuningEngine {
     }
 
     fun pentatonic(config: ToneConfig): List<TuningPitch> {
-        val ratios = ratios(config.law)
-        val gongRatio = ratios[config.gongIndex.coerceIn(0, 11)]
-        val equalSteps = listOf(0, 2, 4, 7, 9)
+        val lawRatios = ratios(config.law)
+        val gongIndex = config.gongIndex.coerceIn(0, 11)
+        val gongRatio = lawRatios[gongIndex]
         return fiveToneNames.mapIndexed { index, name ->
-            val interval = if (config.law == LawMode.EQUAL) {
-                2.0.pow(equalSteps[index] / 12.0)
-            } else sanfenScaleRatios[index]
-            val hz = config.huangzhongHz * octaveRatio(gongRatio * interval)
-            TuningPitch(name, hz.toDouble(), nearestLuName(hz / config.huangzhongHz, config.law))
+            val absoluteStep = gongIndex + pentatonicLyuSteps[index]
+            val targetIndex = absoluteStep % 12
+            val octave = absoluteStep / 12
+            // Rotate the five-note collection through the twelve-lü cycle.
+            // Crossing the end of the cycle raises the pitch by one octave;
+            // this preserves the selected gong as the scale's lower tonic.
+            val relativeRatio = lawRatios[targetIndex] * 2.0.pow(octave) / gongRatio
+            val hz = config.huangzhongHz.toDouble() * gongRatio * relativeRatio
+            TuningPitch(name, hz, nearestLuName(hz / config.huangzhongHz, config.law))
         }
     }
 
     fun generationOrder(config: ToneConfig): List<TuningPitch> {
-        val gongRatio = ratios(config.law)[config.gongIndex.coerceIn(0, 11)]
-        val names = listOf("宫", "徵", "商", "羽", "角")
-        val equalSteps = listOf(0, 7, 2, 9, 4)
-        return names.mapIndexed { index, name ->
-            val interval = if (config.law == LawMode.EQUAL) {
-                2.0.pow(equalSteps[index] / 12.0)
-            } else generationRatios[index]
-            TuningPitch(name, config.huangzhongHz * octaveRatio(gongRatio * interval), "")
-        }
+        val scale = pentatonic(config)
+        return generationToneIndices.map { scale[it] }
     }
 
     fun snapshot(config: ToneConfig): TuningSnapshot {
