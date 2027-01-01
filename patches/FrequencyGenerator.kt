@@ -3,6 +3,8 @@ package com.example.audi432
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -45,7 +47,7 @@ internal fun FrequencyGeneratorCard() {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     if (playing) { generator.stop(); playing = false }
-                    else playing = generator.start(hz)
+                    else playing = generator.start(hz) { playing = false }
                 }) { Text(if (playing) "停止发声" else "开始发声") }
                 OutlinedButton(onClick = { hz = 440f; generator.setFrequency(hz) }) { Text("重置") }
             }
@@ -63,10 +65,11 @@ private class SineFrequencyGenerator {
     @Volatile private var hz = 440.0
     @Volatile private var running = false
     @Volatile private var track: AudioTrack? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     fun setFrequency(value: Float) { if (value.isFinite()) hz = value.toDouble().coerceIn(80.0, 1200.0) }
 
-    @Synchronized fun start(value: Float): Boolean {
+    @Synchronized fun start(value: Float, onStopped: () -> Unit): Boolean {
         if (running) return true
         setFrequency(value)
         val rate = 48_000
@@ -102,9 +105,18 @@ private class SineFrequencyGenerator {
             } finally {
                 synchronized(this) {
                     running = false
-                    if (track === audio) track = null
-                    try { audio.stop() } catch (_: Throwable) {}
-                    try { audio.release() } catch (_: Throwable) {}
+                    val wasActive = synchronized(this) {
+                        if (track === audio) {
+                            track = null
+                            running = false
+                            true
+                        } else false
+                    }
+                    if (wasActive) {
+                        try { audio.stop() } catch (_: Throwable) {}
+                        try { audio.release() } catch (_: Throwable) {}
+                        mainHandler.post { onStopped() }
+                    }
                 }
             }
         }, "432-frequency-generator").apply { isDaemon = true; start() }
