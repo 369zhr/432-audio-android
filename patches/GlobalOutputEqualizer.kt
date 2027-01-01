@@ -21,6 +21,7 @@ object GlobalOutputEqualizer {
         disable()
         val normalized = settings.normalized()
         if (!normalized.enabled) return "均衡器总开关已关闭；未启用设备级 EQ。"
+        var primary: DynamicsProcessing? = null
         return try {
             val channel = DynamicsProcessing.Channel(
                 normalized.preampDb, true, 16, false, 0, false, 0, false
@@ -41,8 +42,10 @@ object GlobalOutputEqualizer {
             ).setAllChannelsTo(channel).build()
 
             val created = DynamicsProcessing(0, 0, config)
+            primary = created
             if (!created.hasControl()) {
                 created.release()
+                primary = null
                 return "Session 0 效果实例已创建，但没有参数控制权；未启用。"
             }
             val result = created.setEnabled(true)
@@ -51,9 +54,13 @@ object GlobalOutputEqualizer {
                 return "Session 0 效果启用失败，系统返回码：" + result
             }
             effect = created
+            primary = null
             isEnabled = true
             "Session 0 DynamicsProcessing 已创建并启用，16 段控制权已取得。系统是否将其应用到全部扬声器/耳机输出，仍需真机回采验证。"
         } catch (primaryError: Throwable) {
+            try { primary?.setEnabled(false) } catch (_: Throwable) { }
+            try { primary?.release() } catch (_: Throwable) { }
+            primary = null
             // Some vendor audio HALs expose the effect descriptor but cannot
             // initialize the DynamicsProcessing engine. Try the legacy system EQ
             // as a reduced-capability fallback instead of silently giving up.
