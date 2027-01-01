@@ -294,14 +294,18 @@ jobs:
           echo "=== Frequency detector references ==="
           grep -RniE 'frequency|zero.cross|fft|pitch|SoundTouch|FetchContent|ExternalProject' source/app/src/main/java source/app/src/main/cpp 2>/dev/null | head -240 || true
 
-      - name: Audit playback capture and DSP implementation
+      - name: Audit playback capture, DSP, effects and privileged service
         run: |
-          for file in PlaybackCaptureService.kt AudioDemoPlayer.kt AudioFilePlayer.kt AudioMonitorState.kt FrequencyAnalyzer.kt SoundTouchEngine.kt; do
+          for file in PlaybackCaptureService.kt AudioDemoPlayer.kt AudioFilePlayer.kt AudioMonitorState.kt FrequencyAnalyzer.kt SoundTouchEngine.kt GlobalAudioEffectInventory.kt ActivationUserService.kt; do
             echo "=== $file ==="
-            sed -n "1,260p" "source/app/src/main/java/com/example/audi432/$file" || true
+            sed -n "1,320p" "source/app/src/main/java/com/example/audi432/$file" || true
           done
-          echo "=== Audio capture and routing API references ==="
-          grep -RniE "AudioRecord|AudioPlaybackCapture|MediaProjection|AudioTrack|AudioManager|setPreferredDevice|setVolume|mute|routing|capturePolicy" source/app/src/main/java source/app/src/main/AndroidManifest.xml || true
+          echo "=== Native DSP bridge ==="
+          sed -n "1,320p" source/app/src/main/cpp/soundtouch_jni.cpp || true
+          echo "=== Android manifest and permissions ==="
+          sed -n "1,260p" source/app/src/main/AndroidManifest.xml
+          echo "=== Audio capture, routing, effect and permission API references ==="
+          grep -RniE "AudioRecord|AudioPlaybackCapture|MediaProjection|AudioTrack|AudioManager|AudioEffect|EFFECT_POST_PROCESSING|queryEffects|MODIFY_AUDIO_SETTINGS|MODIFY_AUDIO_ROUTING|CAPTURE_AUDIO_OUTPUT|setPreferredDevice|setVolume|mute|routing|capturePolicy" source/app/src/main/java source/app/src/main/AndroidManifest.xml source/app/src/main/aidl || true
 
       - name: Run tuning engine unit tests
         working-directory: source
