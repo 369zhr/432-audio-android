@@ -69,6 +69,16 @@ internal object ToneSession {
     private val undoStack = mutableStateListOf<ToneSessionSnapshot>()
     val canUndo: Boolean get() = undoStack.isNotEmpty()
 
+    @Volatile private var publishedSnapshot = ToneSessionSnapshot(
+        ToneConfig(), 0, 0, PitchSelectionKind.FIVE_TONE, HistoricalTuningCatalog.DEFAULT_SCHEME_ID
+    )
+
+    /** Immutable target published on the UI thread for audio-service reads. */
+    val audioTargetPitch: TuningPitch
+        get() = TuningEngine.selectedPitch(publishedSnapshot)
+
+    private fun publishSnapshot() { publishedSnapshot = snapshot() }
+
     private fun rememberUndo(snapshot: ToneSessionSnapshot) {
         undoStack.add(snapshot)
         if (undoStack.size > 30) undoStack.removeAt(0)
@@ -107,6 +117,7 @@ internal object ToneSession {
         }
         prefs.edit().putString("active_historical_scheme", activeHistoricalSchemeId).apply()
         initialized = true
+        publishSnapshot()
     }
 
     fun snapshot(): ToneSessionSnapshot = ToneSessionSnapshot(
@@ -136,6 +147,7 @@ internal object ToneSession {
             .putInt("selected_lyu_index", selectedLyuIndex)
             .putString("pitch_selection_kind", pitchSelectionKind.name)
             .apply()
+        publishSnapshot()
     }
 
     fun undoLast(context: Context) {
@@ -149,12 +161,14 @@ internal object ToneSession {
         selectedLyuIndex = 0
         pitchSelectionKind = PitchSelectionKind.FIVE_TONE
         persistSelection(context)
+        publishSnapshot()
         if (before != snapshot()) rememberUndo(before)
     }
 
     fun updateConfig(context: Context, next: ToneConfig) {
         val before = snapshot()
         applyConfig(context, next)
+        publishSnapshot()
         if (before != snapshot()) rememberUndo(before)
     }
 
@@ -183,6 +197,7 @@ internal object ToneSession {
         selectedToneIndex = index.coerceIn(0, 4)
         pitchSelectionKind = PitchSelectionKind.FIVE_TONE
         persistSelection(context)
+        publishSnapshot()
         if (before != snapshot()) rememberUndo(before)
     }
 
@@ -191,6 +206,7 @@ internal object ToneSession {
         selectedLyuIndex = index.coerceIn(0, 11)
         pitchSelectionKind = PitchSelectionKind.TWELVE_LU
         persistSelection(context)
+        publishSnapshot()
         if (before != snapshot()) rememberUndo(before)
     }
 
@@ -214,6 +230,7 @@ internal object ToneSession {
             .putInt("selected_lyu_index", 0)
             .putString("pitch_selection_kind", PitchSelectionKind.FIVE_TONE.name)
             .apply()
+        publishSnapshot()
         if (before != snapshot()) rememberUndo(before)
     }
 }
