@@ -247,4 +247,18 @@ class TraditionalToneEngineTest {
         }
     }
 
+
+    @Test fun pitchDeviationUsesCurrentTargetAndSignedCents() {
+        val target = TuningEngine.selectedPitch(ToneConfig(LawMode.SANFEN, 256f, 0), PitchSelectionKind.FIVE_TONE, 0)
+        assertEquals(256.0, target.frequencyHz, 0.0001)
+        assertEquals(0.0, TuningEngine.deviationCents(256.0, target.frequencyHz)!!, 0.0001)
+        assertEquals(100.0, TuningEngine.deviationCents(target.frequencyHz * 2.0.pow(100.0 / 1200.0), target.frequencyHz)!!, 0.0001)
+        assertEquals(-100.0, TuningEngine.deviationCents(target.frequencyHz / 2.0.pow(100.0 / 1200.0), target.frequencyHz)!!, 0.0001)
+    }
+
+    @Test fun pitchDeviationRejectsInvalidFrequencies() {
+        assertNull(TuningEngine.deviationCents(0.0, 440.0))
+        assertNull(TuningEngine.deviationCents(Double.NaN, 440.0))
+        assertNull(TuningEngine.deviationCents(440.0, Double.POSITIVE_INFINITY))
+    }
 }
