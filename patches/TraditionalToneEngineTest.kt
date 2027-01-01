@@ -32,6 +32,22 @@ class TraditionalToneEngineTest {
         assertEquals(listOf("宫", "徵", "商", "羽", "角"), generation.map { it.first })
     }
 
+    @Test fun historicalCatalogDisplayOrderGroupsByRecognitionWithoutClaimingConsensusScores() {
+        val ordered = HistoricalTuningCatalog.displayOrder()
+        val ranks = ordered.map {
+            when (it.recognition) {
+                HistoricalRecognition.FOUNDATIONAL -> 0
+                HistoricalRecognition.MAJOR -> 1
+                HistoricalRecognition.SPECIALIST -> 2
+                HistoricalRecognition.DEBATED -> 3
+                HistoricalRecognition.NEEDS_REVIEW -> 4
+            }
+        }
+        assertTrue(ranks.zipWithNext().all { (a, b) -> a <= b })
+        assertEquals(HistoricalTuningCatalog.schemes.toSet(), ordered.toSet())
+        assertEquals(HistoricalTuningCatalog.schemes.size, ordered.size)
+    }
+
     @Test fun historicalCatalogHasUniqueIdsAndAnExplicitDefault() {
         val catalog = HistoricalTuningCatalog.schemes
         assertTrue(catalog.size >= 9)
