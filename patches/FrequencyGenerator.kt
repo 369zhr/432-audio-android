@@ -174,6 +174,7 @@ private class TuningDspProbe(private val onReading: (Double?) -> Unit) {
     @Volatile private var running = false
     @Volatile private var track: AudioTrack? = null
     @Volatile private var engine: SoundTouchEngine? = null
+    @Volatile private var workerThread: Thread? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
     @Synchronized fun start(): Boolean {
@@ -195,7 +196,7 @@ private class TuningDspProbe(private val onReading: (Double?) -> Unit) {
         track = audio
         engine = dsp
         running = true
-        Thread({
+        val worker = Thread({
             var phase = 0.0
             val input = ShortArray(4096)
             try {
@@ -227,6 +228,7 @@ private class TuningDspProbe(private val onReading: (Double?) -> Unit) {
                         running = false
                         track = null
                         engine = null
+                        workerThread = null
                         try { audio.stop() } catch (_: Throwable) {}
                         try { audio.release() } catch (_: Throwable) {}
                         try { dsp.close() } catch (_: Throwable) {}
@@ -234,21 +236,35 @@ private class TuningDspProbe(private val onReading: (Double?) -> Unit) {
                     }
                 }
             }
-        }, "432-tuning-dsp-probe").apply { isDaemon = true; start() }
+        }, "432-tuning-dsp-probe").apply { isDaemon = true }
+        workerThread = worker
+        worker.start()
         return true
     }
 
-    @Synchronized fun stop() {
-        running = false
-        val audio = track
-        val dsp = engine
-        track = null
-        engine = null
-        try { audio?.pause() } catch (_: Throwable) {}
-        try { audio?.flush() } catch (_: Throwable) {}
+    fun stop() {
+        val audio: AudioTrack?
+        val worker: Thread?
+        synchronized(this) {
+            running = false
+            audio = track
+            worker = workerThread
+        }
+        // stop() unblocks a pending blocking AudioTrack.write() on supported devices.
         try { audio?.stop() } catch (_: Throwable) {}
-        try { audio?.release() } catch (_: Throwable) {}
-        try { dsp?.close() } catch (_: Throwable) {}
+        if (worker != null && worker !== Thread.currentThread()) {
+            try { worker.join(1500) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+        }
+        synchronized(this) {
+            if (track === audio && audio != null) {
+                val dsp = engine
+                track = null
+                engine = null
+                workerThread = null
+                try { audio.release() } catch (_: Throwable) {}
+                try { dsp?.close() } catch (_: Throwable) {}
+            }
+        }
         mainHandler.post { onReading(null) }
     }
 }
