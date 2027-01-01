@@ -67,6 +67,7 @@ jobs:
           cp patches/TuningEngine.kt source/app/src/main/java/com/example/audi432/TuningEngine.kt
           cp patches/FrequencyAnalyzer.kt source/app/src/main/java/com/example/audi432/FrequencyAnalyzer.kt
           cp patches/PlaybackCaptureService.kt source/app/src/main/java/com/example/audi432/PlaybackCaptureService.kt
+          cp patches/GlobalOutputEqualizer.kt source/app/src/main/java/com/example/audi432/GlobalOutputEqualizer.kt
           cp patches/AudioMonitorState.kt source/app/src/main/java/com/example/audi432/AudioMonitorState.kt
           cp patches/SpectralPeakTracker.kt source/app/src/main/java/com/example/audi432/SpectralPeakTracker.kt
           cp patches/HarmonicGrouping.kt source/app/src/main/java/com/example/audi432/HarmonicGrouping.kt
@@ -232,6 +233,8 @@ jobs:
           main.write_text(text)
           manifest = Path("source/app/src/main/AndroidManifest.xml")
           manifest_text = manifest.read_text().replace('android:label="432 Audio"', 'android:label="中华音律实验室"')
+          if "android.permission.MODIFY_AUDIO_SETTINGS" not in manifest_text:
+              manifest_text = manifest_text.replace("<application", '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n\n    <application', 1)
           manifest.write_text(manifest_text)
           cmake = Path("source/app/src/main/cpp/CMakeLists.txt")
           cmake_text = cmake.read_text()
