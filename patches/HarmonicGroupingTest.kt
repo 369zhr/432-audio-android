@@ -36,12 +36,15 @@ class HarmonicGroupingTest {
         assertNull(HarmonicGrouping.estimate(listOf(SpectralPeak(Double.NaN, 1.0, 1.0))))
     }
 
-    @Test fun doesNotClaimInharmonicPartialAsMatchingHarmonic() {
+    @Test fun aSinglePeakCannotEstablishAHarmonicFamily() {
+        assertNull(HarmonicGrouping.estimate(listOf(SpectralPeak(440.0, 1.0, 1.0))))
+    }
+
+    @Test fun unrelatedInharmonicPeaksDoNotFormAHarmonicFamily() {
         val result = HarmonicGrouping.estimate(listOf(
             SpectralPeak(200.0, 1.0, 1.0),
             SpectralPeak(317.0, 0.7, 0.7)
         ), toleranceCents = 20.0)
-        assertNotNull(result)
-        assertTrue(result!!.components.size <= 1)
+        assertNull(result)
     }
 }
