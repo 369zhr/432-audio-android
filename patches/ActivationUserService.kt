@@ -37,21 +37,10 @@ class ActivationUserService : IActivationService.Stub() {
     /** Read-only inspection of the live audio framework and vendor effect registration. */
     override fun runAudioDiagnostics(): String {
         val audioKeywords = listOf(
-            "effect", "session", "output", "mixer", "thread", "sample rate",
-            "sampling rate", "device", "hal", "active", "track", "postprocess"
+            "effect", "effect chain", "session", "output", "output thread", "output mix",
+            "mixer", "thread", "sample rate", "sampling rate", "device", "hal",
+            "active", "track", "postprocess", "uuid", "library", "pitch", "transpos"
         )
-
-        // Kotlin string template supplies a literal '$' to the shell script.
-        val shellDollar = "\$"
-        val configScript = """
-            for root in /vendor/etc /odm/etc /system/etc; do
-              [ -d "${shellDollar}root" ] || continue
-              find "${shellDollar}root" -type f \( -name 'audio_effects.xml' -o -name 'audio_effects_config.xml' -o -name 'audio_effects*.xml' \) 2>/dev/null
-            done | while IFS= read -r f; do
-              echo "=== ${shellDollar}f"
-              grep -niE 'libraries|library|effects|effect|uuid|postprocess|stream|apply|path' "${shellDollar}f" 2>/dev/null | head -n 100
-            done
-        """.trimIndent()
 
         val commands = listOf(
             CommandSpec(
@@ -174,11 +163,11 @@ class ActivationUserService : IActivationService.Stub() {
     }
 
     private fun readLines(stream: java.io.InputStream): List<String> {
-        val collected = ArrayList<String>(300)
+        val collected = ArrayList<String>(1200)
         BufferedReader(InputStreamReader(stream)).use { reader ->
             while (true) {
                 val line = reader.readLine() ?: break
-                if (collected.size < 300) collected.add(line)
+                if (collected.size < 1200) collected.add(line)
             }
         }
         return collected
