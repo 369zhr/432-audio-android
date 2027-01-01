@@ -106,9 +106,19 @@ object ShizukuActivation {
                 }
                 override fun onServiceDisconnected(name: ComponentName?) {
                     if (connectionGeneration.get() == token) {
+                        // Invalidate every callback belonging to the disconnected Binder.
+                        // A delayed onServiceConnected/diagnostic result must not resurrect
+                        // a channel whose Binder has already disconnected.
+                        val disconnectedGeneration = connectionGeneration.incrementAndGet()
                         activeArgs = null
                         activeConnection = null
-                        publish("Shell 通道已断开；请检查 Shizuku 服务是否仍在运行", onResult, false, token)
+                        activeArgs = null
+                        publish(
+                            "Shell 通道已断开；请检查 Shizuku 服务是否仍在运行",
+                            onResult,
+                            false,
+                            disconnectedGeneration
+                        )
                     }
                 }
             }
