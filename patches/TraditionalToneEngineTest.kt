@@ -237,6 +237,30 @@ class TraditionalToneEngineTest {
         }
     }
 
+    @Test fun traditionalMusicLabFacadeMatchesTheGlobalEngineForEveryLawAndGong() {
+        for (law in listOf(LawMode.SANFEN, LawMode.EQUAL)) {
+            for (gong in 0..11) {
+                val config = ToneConfig(law, 432f, gong)
+                val label = law.title
+                val facadeLus = TraditionalToneEngine.l吕Names
+                assertEquals(TuningEngine.luNames, facadeLus)
+                TuningEngine.snapshot(config).twelveLus.forEachIndexed { index, pitch ->
+                    assertEquals(
+                        "law=$law gong=$gong lu=$index",
+                        pitch.frequencyHz,
+                        TraditionalToneEngine.frequency(label, 432.0, index),
+                        1e-9
+                    )
+                }
+                val facadeTones = TraditionalToneEngine.pentatonic(label, 432.0, gong)
+                TuningEngine.pentatonic(config).zip(facadeTones).forEach { (engine, facade) ->
+                    assertEquals(engine.name, facade.first)
+                    assertEquals(engine.frequencyHz, facade.second, 1e-9)
+                }
+            }
+        }
+    }
+
     @Test fun selectedPitchRespondsToEveryGlobalParameter() {
         val baseline = ToneConfig(LawMode.SANFEN, 256f, 0)
         val changedLaw = baseline.copy(law = LawMode.EQUAL)
