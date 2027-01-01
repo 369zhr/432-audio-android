@@ -38,11 +38,11 @@ class ActivationUserService : IActivationService.Stub() {
         )
         val configScript = """
             for root in /vendor/etc /odm/etc /system/etc; do
-              [ -d "$root" ] || continue
-              find "${'" -type f \( -name 'audio_effects.xml' -o -name 'audio_effects_config.xml' -o -name 'audio_effects*.xml' \) 2>/dev/null
+              [ -d "${'$'}root" ] || continue
+              find "${'$'}root" -type f \( -name 'audio_effects.xml' -o -name 'audio_effects_config.xml' -o -name 'audio_effects*.xml' \) 2>/dev/null
             done | while IFS= read -r f; do
-              echo "=== ${'"
-              grep -niE 'libraries|library|effects|effect|uuid|postprocess|stream|apply|path' "\$f" 2>/dev/null | head -n 100
+              echo "=== ${'$'}f"
+              grep -niE 'libraries|library|effects|effect|uuid|postprocess|stream|apply|path' "${'$'}f" 2>/dev/null | head -n 100
             done
         """.trimIndent()
 
