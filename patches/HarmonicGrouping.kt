@@ -63,11 +63,15 @@ object HarmonicGrouping {
             if (components.isEmpty()) continue
             // Lower harmonic numbers carry more direct evidence. This discourages
             // arbitrary subharmonic candidates that merely relabel every other partial.
-            val rawScore = components.sumOf {
+            val partialEvidence = components.sumOf {
                 it.relativeMagnitude / it.harmonicNumber.toDouble().pow(0.65)
             }
             val totalMagnitude = valid.sumOf { it.relativeMagnitude }.coerceAtLeast(1e-12)
-            val score = (rawScore / totalMagnitude).coerceIn(0.0, 1.0)
+            // Reward explaining several observed peaks, while still preferring
+            // stronger low-order partials. One loud peak alone should not defeat
+            // a coherent multi-partial explanation merely by amplitude.
+            val rawScore = components.size.toDouble() + partialEvidence
+            val score = (rawScore / (valid.size + totalMagnitude)).coerceIn(0.0, 1.0)
             val estimate = HarmonicGroupEstimate(candidate, components, score, toleranceCents)
             if (best == null ||
                 estimate.evidenceScore > best!!.evidenceScore + 1e-9 ||
