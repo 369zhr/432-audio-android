@@ -47,7 +47,11 @@ internal fun FrequencyGeneratorCard() {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     if (playing) { generator.stop(); playing = false }
-                    else playing = generator.start(hz) { playing = false }
+                    else {
+                        dspProbe.stop()
+                        dspPlaying = false
+                        playing = generator.start(hz) { playing = false }
+                    }
                 }) { Text(if (playing) "停止发声" else "开始发声") }
                 OutlinedButton(onClick = { hz = 440f; generator.setFrequency(hz) }) { Text("重置") }
             }
@@ -68,6 +72,8 @@ internal fun FrequencyGeneratorCard() {
                         dspProbe.stop()
                         dspPlaying = false
                     } else {
+                        generator.stop()
+                        playing = false
                         dspPlaying = dspProbe.start()
                     }
                 }) { Text(if (dspPlaying) "停止 DSP 校准" else "启动 DSP 校准") }
