@@ -17,6 +17,10 @@ data class AudioMonitorSnapshot(
     val running: Boolean = false,
     val inputFrequencyHz: Double? = null,
     val inputConfidence: Double? = null,
+    /** Experimental single-source waveform-period estimate, distinct from the strongest FFT peak. */
+    val fundamentalFrequencyHz: Double? = null,
+    /** 1 - YIN CMNDF at the selected period; not a calibrated probability. */
+    val periodicityConfidence: Double? = null,
     val outputFrequencyHz: Double? = null,
     val outputConfidence: Double? = null,
     val spectrum: List<Float> = emptyList(),
