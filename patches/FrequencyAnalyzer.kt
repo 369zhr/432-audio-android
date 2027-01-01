@@ -12,11 +12,20 @@ import kotlin.math.sqrt
  * fundamental. A strong harmonic or one component of a polyphonic signal can
  * legitimately receive a high score.
  */
+data class SpectralPeak(
+    val frequencyHz: Double,
+    val magnitude: Double,
+    /** Relative to the strongest detected peak; not a note or harmonic classification. */
+    val relativeMagnitude: Double
+)
+
 data class FrequencyReading(
     val dominantFrequencyHz: Double,
     val peakMagnitude: Double,
     val confidence: Double,
-    val spectrum: List<Float>
+    val spectrum: List<Float>,
+    /** Strong local spectral components. Harmonics and independent notes are not yet separated. */
+    val spectralPeaks: List<SpectralPeak> = emptyList()
 )
 
 /**
@@ -83,6 +92,42 @@ object FrequencyAnalyzer {
         } else 0.0
         val frequency = (peakBin + offset) * binHz
 
+        // Preserve several strong local spectral components for future partial tracking.
+        // They are intentionally called peaks, not notes: harmonics can appear here too.
+        val candidateBins = (maxOf(first + 1, 2)..minOf(last - 1, fftSize / 2 - 2))
+            .filter { k ->
+                val power = real[k] * real[k] + imag[k] * imag[k]
+                val before = real[k - 1] * real[k - 1] + imag[k - 1] * imag[k - 1]
+                val after = real[k + 1] * real[k + 1] + imag[k + 1] * imag[k + 1]
+                power >= before && power > after && power >= peakPower * 0.025
+            }
+            .sortedByDescending { k -> real[k] * real[k] + imag[k] * imag[k] }
+        val selectedBins = mutableListOf<Int>()
+        for (candidate in candidateBins) {
+            if (selectedBins.none { kotlin.math.abs(it - candidate) < 3 }) {
+                selectedBins += candidate
+                if (selectedBins.size == 8) break
+            }
+        }
+        val spectralPeaks = selectedBins.map { k ->
+            val leftPower = real[k - 1] * real[k - 1] + imag[k - 1] * imag[k - 1]
+            val centerPower = real[k] * real[k] + imag[k] * imag[k]
+            val rightPower = real[k + 1] * real[k + 1] + imag[k + 1] * imag[k + 1]
+            val l = ln(maxOf(leftPower, 1e-20))
+            val m = ln(maxOf(centerPower, 1e-20))
+            val r = ln(maxOf(rightPower, 1e-20))
+            val curvature = l - 2.0 * m + r
+            val subBin = if (kotlin.math.abs(curvature) > 1e-12) {
+                (0.5 * (l - r) / curvature).coerceIn(-1.0, 1.0)
+            } else 0.0
+            val magnitude = sqrt(centerPower)
+            SpectralPeak(
+                frequencyHz = (k + subBin) * binHz,
+                magnitude = magnitude,
+                relativeMagnitude = (magnitude / sqrt(peakPower)).coerceIn(0.0, 1.0)
+            )
+        }
+
         // This is a relative peak-concentration score, not a probability.
         // Zero padding increases the number of bins; compensate so the score
         // remains roughly comparable to the original unpadded spectrum.
@@ -109,7 +154,7 @@ object FrequencyAnalyzer {
         val spectrum = raw.map { value ->
             sqrt((value / displayMax).toDouble()).toFloat().coerceIn(0f, 1f)
         }
-        return FrequencyReading(frequency, sqrt(peakPower), confidence, spectrum)
+        return FrequencyReading(frequency, sqrt(peakPower), confidence, spectrum, spectralPeaks)
     }
 
     /**
