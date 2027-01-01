@@ -19,8 +19,9 @@ object GlobalOutputEqualizer {
         disable()
         return try {
             val normalized = settings.normalized()
+            if (!normalized.enabled) return "均衡器总开关已关闭；未启用设备级 EQ。"
             val channel = DynamicsProcessing.Channel(
-                0f, true, 16, false, 0, false, 0, false
+                normalized.preampDb, true, 16, false, 0, false, 0, false
             )
             val cutoffs = floatArrayOf(
                 40f, 63f, 100f, 160f, 250f, 400f, 630f, 1000f,
