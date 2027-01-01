@@ -132,4 +132,47 @@ class FrequencyAnalyzerTest {
         }
     }
 
+
+    @Test fun spectralTrackerKeepsIdentityAcrossSmallFrequencyMovement() {
+        val tracker = SpectralPeakTracker()
+        val first = tracker.update(listOf(
+            SpectralPeak(220.0, 100.0, 1.0),
+            SpectralPeak(330.0, 60.0, 0.6)
+        ))
+        val second = tracker.update(listOf(
+            SpectralPeak(221.0, 80.0, 1.0),
+            SpectralPeak(329.0, 50.0, 0.62)
+        ))
+        assertEquals(2, second.size)
+        assertEquals(first[0].id, second[0].id)
+        assertEquals(first[1].id, second[1].id)
+        assertTrue(second.all { it.ageFrames == 2 && it.missedFrames == 0 })
+        assertEquals(220.35, second.first { it.id == first[0].id }.frequencyHz, 0.001)
+    }
+
+    @Test fun spectralTrackerRetainsBriefDropoutThenExpiresTrack() {
+        val tracker = SpectralPeakTracker(maxMissedFrames = 2)
+        val initial = tracker.update(listOf(SpectralPeak(440.0, 100.0, 1.0))).single()
+        val dropout = tracker.update(emptyList()).single()
+        assertEquals(initial.id, dropout.id)
+        assertEquals(1, dropout.missedFrames)
+        tracker.update(emptyList())
+        assertTrue(tracker.update(emptyList()).isEmpty())
+    }
+
+    @Test fun spectralTrackerSeparatesNearbyComponentsAndStartsNewIdentityAfterLargeJump() {
+        val tracker = SpectralPeakTracker(maxDistanceCents = 50.0)
+        val first = tracker.update(listOf(
+            SpectralPeak(220.0, 100.0, 1.0),
+            SpectralPeak(330.0, 80.0, 0.8)
+        ))
+        val next = tracker.update(listOf(
+            SpectralPeak(220.5, 95.0, 1.0),
+            SpectralPeak(331.0, 75.0, 0.8)
+        ))
+        assertEquals(first.map { it.id }.toSet(), next.map { it.id }.toSet())
+        val changed = tracker.update(listOf(SpectralPeak(880.0, 90.0, 1.0)))
+        assertTrue(changed.any { it.id !in first.map { old -> old.id } })
+    }
+
 }
