@@ -29,6 +29,45 @@ class FrequencyAnalyzerTest {
         assertTrue(reading.spectrum.all { it in 0f..1f })
     }
 
+    @Test fun nonBinAlignedToneAndDcOffsetAreMeasuredCorrectly() {
+        val sampleRate = 48_000
+        val samples = ShortArray(4096) { index ->
+            (4_000.0 + sin(2.0 * PI * 437.37 * index / sampleRate) * 9_000.0)
+                .toInt().toShort()
+        }
+        val reading = FrequencyAnalyzer.dominantFrequency(samples, sampleRate)
+        assertNotNull(reading)
+        assertEquals(437.37, reading!!.dominantFrequencyHz, 0.05)
+    }
+
+    @Test fun dominantPeakDoesNotPretendToBeTheFundamentalInPolyphonicAudio() {
+        val sampleRate = 48_000
+        val samples = ShortArray(4096) { index ->
+            val t = index.toDouble() / sampleRate
+            val weakLowTone = sin(2.0 * PI * 220.0 * t) * 2_500.0
+            val strongHighTone = sin(2.0 * PI * 440.0 * t) * 10_000.0
+            (weakLowTone + strongHighTone).toInt().toShort()
+        }
+        val reading = FrequencyAnalyzer.dominantFrequency(samples, sampleRate)
+        assertNotNull(reading)
+        // The API intentionally reports the strongest component. It does not
+        // claim to infer the perceptual/root fundamental of a mixture.
+        assertEquals(440.0, reading!!.dominantFrequencyHz, 0.05)
+    }
+
+    @Test fun strongSecondHarmonicCanOutrankAWeakFundamental() {
+        val sampleRate = 48_000
+        val samples = ShortArray(4096) { index ->
+            val t = index.toDouble() / sampleRate
+            val fundamental = sin(2.0 * PI * 220.0 * t) * 2_000.0
+            val secondHarmonic = sin(2.0 * PI * 440.0 * t) * 11_000.0
+            (fundamental + secondHarmonic).toInt().toShort()
+        }
+        val reading = FrequencyAnalyzer.dominantFrequency(samples, sampleRate)
+        assertNotNull(reading)
+        assertEquals(440.0, reading!!.dominantFrequencyHz, 0.05)
+    }
+
     @Test fun silenceDoesNotProduceAFakeFrequency() {
         assertNull(FrequencyAnalyzer.dominantFrequency(ShortArray(4096), 48_000))
     }
