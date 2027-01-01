@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 
 @Composable
@@ -56,13 +57,20 @@ internal fun FrequencyGeneratorCard() {
                         dspPlaying = false
                         playing = generator.start(hz) { playing = false }
                     }
-                }) { Text(if (playing) "停止发声" else "开始发声") }
+                }) { Text(if (playing) "停止原始音" else "播放原始音（不应用音律）") }
                 OutlinedButton(onClick = { hz = 440f; generator.setFrequency(hz) }) { Text("重置") }
             }
             Text(if (playing) "正在输出原始测试音：%.2f Hz".format(hz) else "发生器已停止")
             val selectedPitch = ToneSession.currentPitch
             val tuningRatio = ToneSession.audioPitchRatio
             Text("音律 DSP 校准: ${selectedPitch.name} · 目标音 %.2f Hz".format(selectedPitch.frequencyHz))
+            if (abs(tuningRatio - 1.0) < 0.000001) {
+                Text(
+                    "当前选中音位的音律修正系数为 1.000000×，因此 440 Hz 输入不会改变。这是基准音的正常结果；切换到其他音位后再播放处理后的校准音，才可观察该音位的偏差修正。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Text("相对十二平均律修正: %.7f× · 440 Hz 输入理论输出: %.2f Hz".format(
                 tuningRatio, 440.0 * tuningRatio
             ), style = MaterialTheme.typography.bodySmall)
@@ -76,7 +84,7 @@ internal fun FrequencyGeneratorCard() {
                         playing = false
                         dspPlaying = dspProbe.start()
                     }
-                }) { Text(if (dspPlaying) "停止 DSP 校准" else "启动 DSP 校准") }
+                }) { Text(if (dspPlaying) "停止处理后校准音" else "播放处理后校准音") }
             }
             Text(
                 dspReading?.let { "DSP 处理后 PCM 主峰: %.2f Hz".format(it) }
@@ -84,7 +92,7 @@ internal fun FrequencyGeneratorCard() {
                 style = MaterialTheme.typography.bodyMedium
             )
             Text(
-                "此处实际把 440 Hz 校准信号送入 SoundTouch，按当前选音修正比例处理后再测量 PCM。读数是 DSP 输出缓冲区测量，不是扬声器回采，也不代表其他应用已被全局处理。",
+                "处理后校准音会把 440 Hz 信号送入 SoundTouch，按当前选音的音律偏差比例处理，再测量 DSP 输出 PCM。它只验证本应用内部 DSP；不是设备级/系统全局处理，也不是扬声器回采。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
