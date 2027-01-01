@@ -1,6 +1,7 @@
 package com.example.audi432
 
 import android.media.audiofx.AudioEffect
+import android.media.audiofx.Equalizer
 
 /**
  * Read-only inventory of effects exposed by the Android audio framework.
@@ -23,8 +24,11 @@ object GlobalAudioEffectInventory {
                     .any(searchable::contains)
             }
 
+            val sessionZeroProbe = probeSessionZero()
+
             buildString {
                 append("发现 ${effects.size} 个系统音效描述。\n")
+                append(sessionZeroProbe).append("\n\n")
                 if (candidates.isEmpty()) {
                     append("按名称未发现明确的音高变换候选。\n")
                     append("注意：厂商效果器可能使用非描述性名称；需结合 UUID、厂商资料和实际试听验证。\n")
@@ -44,6 +48,23 @@ object GlobalAudioEffectInventory {
             }
         } catch (error: Throwable) {
             "系统音效枚举失败：${error.javaClass.simpleName}: ${error.message ?: "未知错误"}"
+        }
+    }
+
+    /**
+     * Briefly creates (but never enables or changes) the standard global-mix
+     * Equalizer instance to check whether session 0 can be opened on this device.
+     * This is only an API/control probe, not proof that every output is processed.
+     */
+    private fun probeSessionZero(): String {
+        var equalizer: Equalizer? = null
+        return try {
+            equalizer = Equalizer(0, 0)
+            "Session 0 EQ 实例：创建成功；控制权=${equalizer.hasControl()}；频段数=${equalizer.numberOfBands}；当前启用=${equalizer.enabled}；ID=${equalizer.id}。未启用或修改参数。"
+        } catch (error: Throwable) {
+            "Session 0 EQ 实例：创建失败（${error.javaClass.simpleName}: ${error.message ?: "未知错误"}）。"
+        } finally {
+            try { equalizer?.release() } catch (_: Throwable) { }
         }
     }
 }
