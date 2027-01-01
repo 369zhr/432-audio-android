@@ -44,6 +44,10 @@ internal object ToneProfileRules {
         )
         return ToneProfile(name, safeConfig)
     }
+
+    /** Renaming a preset must never replace its saved tuning with the currently active tuning. */
+    fun rename(profile: ToneProfile, newName: String): ToneProfile? =
+        normalize(profile.copy(name = newName))
 }
 
 internal object ToneSession {
