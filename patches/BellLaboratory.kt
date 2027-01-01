@@ -34,6 +34,10 @@ private data class BellResearchEntry(
 
 @Composable
 internal fun BellLaboratoryScreen() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    ToneSession.initialize(context)
+    val globalConfig = ToneSession.config
+    val globalPitch = ToneSession.currentPitch
     var section by remember { mutableStateOf("编钟演奏") }
     var selected by remember { mutableIntStateOf(0) }
     val bells = listOf(
@@ -48,6 +52,29 @@ internal fun BellLaboratoryScreen() {
         Text("编钟实验室", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
         Text("以真实编钟资料为依据，连接传统乐器、声学观察与五音十二律。",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("当前全局音律基准", style = MaterialTheme.typography.titleMedium)
+                Text("${globalConfig.law.title} · 黄钟锚点 %.2f Hz · 宫位 ${TuningEngine.luNames[globalConfig.gongIndex]}".format(globalConfig.huangzhongHz))
+                Text(
+                    "当前选中：${globalPitch.name} · %.3f Hz".format(globalPitch.frequencyHz),
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Text(
+                    if (ToneSession.pitchSelectionKind == PitchSelectionKind.FIVE_TONE) "选音类型：五音"
+                    else "选音类型：十二律",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    "本页所有律制与目标音均读取全局音律状态；编钟实测音高仍须来自真实采录，不会用理论目标代替测量值。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("编钟演奏", "双音研究", "声音分析", "乐器档案").forEach {
                 if (section == it) Button(onClick = { section = it }) { Text(it) }
