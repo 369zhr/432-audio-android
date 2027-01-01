@@ -262,4 +262,22 @@ class TraditionalToneEngineTest {
         assertNull(TuningEngine.deviationCents(Double.NaN, 440.0))
         assertNull(TuningEngine.deviationCents(440.0, Double.POSITIVE_INFINITY))
     }
+
+    @Test fun immutableSessionSnapshotResolvesTheSameGlobalPitchForBothSelectionModes() {
+        val config = ToneConfig(LawMode.SANFEN, 288f, 4)
+        val fiveToneState = ToneSessionSnapshot(
+            config, selectedToneIndex = 3, selectedLyuIndex = 8,
+            pitchSelectionKind = PitchSelectionKind.FIVE_TONE,
+            activeHistoricalSchemeId = HistoricalTuningCatalog.DEFAULT_SCHEME_ID
+        )
+        val twelveLuState = fiveToneState.copy(pitchSelectionKind = PitchSelectionKind.TWELVE_LU)
+        assertEquals(
+            TuningEngine.selectedPitch(config, PitchSelectionKind.FIVE_TONE, 3),
+            TuningEngine.selectedPitch(fiveToneState)
+        )
+        assertEquals(
+            TuningEngine.selectedPitch(config, PitchSelectionKind.TWELVE_LU, 8),
+            TuningEngine.selectedPitch(twelveLuState)
+        )
+    }
 }
