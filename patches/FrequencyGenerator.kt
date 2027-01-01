@@ -52,6 +52,36 @@ internal fun FrequencyGeneratorCard() {
                 OutlinedButton(onClick = { hz = 440f; generator.setFrequency(hz) }) { Text("重置") }
             }
             Text(if (playing) "正在输出原始测试音：%.2f Hz".format(hz) else "发生器已停止")
+            var dspPlaying by remember { mutableStateOf(false) }
+            var dspReading by remember { mutableStateOf<Double?>(null) }
+            val dspProbe = remember { TuningDspProbe { dspReading = it } }
+            DisposableEffect(Unit) { onDispose { dspProbe.stop() } }
+            val selectedPitch = ToneSession.currentPitch
+            val tuningRatio = ToneSession.audioPitchRatio
+            Text("音律 DSP 校准: ${selectedPitch.name} · 目标音 %.2f Hz".format(selectedPitch.frequencyHz))
+            Text("相对十二平均律修正: %.7f× · 440 Hz 输入理论输出: %.2f Hz".format(
+                tuningRatio, 440.0 * tuningRatio
+            ), style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    if (dspPlaying) {
+                        dspProbe.stop()
+                        dspPlaying = false
+                    } else {
+                        dspPlaying = dspProbe.start()
+                    }
+                }) { Text(if (dspPlaying) "停止 DSP 校准" else "启动 DSP 校准") }
+            }
+            Text(
+                dspReading?.let { "DSP 处理后 PCM 主峰: %.2f Hz".format(it) }
+                    ?: "DSP 处理后 PCM 主峰: 等待有效测量",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                "此处实际把 440 Hz 校准信号送入 SoundTouch，按当前选音修正比例处理后再测量 PCM。读数是 DSP 输出缓冲区测量，不是扬声器回采，也不代表其他应用已被全局处理。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Text(
                 "注意：此数值是送入 Android 音频系统的原始频率，不是处理后的实测值。发生器能发声不代表全局变调已生效；最终还需独立回采输出并测量频率。",
                 style = MaterialTheme.typography.bodySmall,
@@ -131,5 +161,88 @@ private class SineFrequencyGenerator {
         try { audio?.flush() } catch (_: Throwable) {}
         try { audio?.stop() } catch (_: Throwable) {}
         try { audio?.release() } catch (_: Throwable) {}
+    }
+}
+/** Application-local DSP calibration path. It does not intercept other apps' audio. */
+private class TuningDspProbe(private val onReading: (Double?) -> Unit) {
+    @Volatile private var running = false
+    @Volatile private var track: AudioTrack? = null
+    @Volatile private var engine: SoundTouchEngine? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    @Synchronized fun start(): Boolean {
+        if (running) return true
+        if (!SoundTouchEngine.nativeAvailable) return false
+        val rate = 48_000
+        val minimum = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        if (minimum <= 0) return false
+        val audio = try {
+            AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(maxOf(minimum * 2, 16_384))
+                .setTransferMode(AudioTrack.MODE_STREAM).build()
+        } catch (_: Throwable) { return false }
+        if (audio.state != AudioTrack.STATE_INITIALIZED) { audio.release(); return false }
+        val dsp = try { SoundTouchEngine(rate, 1, ToneSession.audioPitchRatio) }
+            catch (_: Throwable) { audio.release(); return false }
+        track = audio
+        engine = dsp
+        running = true
+        Thread({
+            var phase = 0.0
+            val input = ShortArray(4096)
+            try {
+                audio.play()
+                while (running) {
+                    val increment = 2.0 * PI * 440.0 / rate
+                    for (i in input.indices) {
+                        input[i] = (sin(phase) * 9000.0).toInt().toShort()
+                        phase += increment
+                        if (phase >= 2.0 * PI) phase -= 2.0 * PI
+                    }
+                    dsp.setPitchRatio(ToneSession.audioPitchRatio.coerceIn(0.5, 2.0))
+                    val output = dsp.process(input)
+                    if (output.size >= 1024) {
+                        val reading = FrequencyAnalyzer.dominantFrequency(output, rate, 100.0, 1000.0)?.dominantFrequencyHz
+                        if (reading != null) mainHandler.post { if (running) onReading(reading) }
+                    }
+                    var offset = 0
+                    while (running && offset < output.size) {
+                        val written = audio.write(output, offset, output.size - offset)
+                        if (written <= 0) break
+                        offset += written
+                    }
+                }
+            } catch (_: Throwable) {
+            } finally {
+                synchronized(this) {
+                    if (track === audio) {
+                        running = false
+                        track = null
+                        engine = null
+                        try { audio.stop() } catch (_: Throwable) {}
+                        try { audio.release() } catch (_: Throwable) {}
+                        try { dsp.close() } catch (_: Throwable) {}
+                        mainHandler.post { onReading(null) }
+                    }
+                }
+            }
+        }, "432-tuning-dsp-probe").apply { isDaemon = true; start() }
+        return true
+    }
+
+    @Synchronized fun stop() {
+        running = false
+        val audio = track
+        val dsp = engine
+        track = null
+        engine = null
+        try { audio?.pause() } catch (_: Throwable) {}
+        try { audio?.flush() } catch (_: Throwable) {}
+        try { audio?.stop() } catch (_: Throwable) {}
+        try { audio?.release() } catch (_: Throwable) {}
+        try { dsp?.close() } catch (_: Throwable) {}
+        mainHandler.post { onReading(null) }
     }
 }
