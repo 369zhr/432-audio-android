@@ -157,15 +157,7 @@ internal fun TraditionalMusicLab() {
                 }
             }
             if (view == "历史律制") {
-                val rankedSchemes = HistoricalTuningCatalog.schemes.sortedBy {
-                    when (it.recognition) {
-                        HistoricalRecognition.FOUNDATIONAL -> 0
-                        HistoricalRecognition.MAJOR -> 1
-                        HistoricalRecognition.SPECIALIST -> 2
-                        HistoricalRecognition.DEBATED -> 3
-                        HistoricalRecognition.NEEDS_REVIEW -> 4
-                    }
-                }
+                val rankedSchemes = HistoricalTuningCatalog.displayOrder()
                 val detail = rankedSchemes.firstOrNull { it.id == selectedHistoricalId }
                 if (detail != null) {
                     TextButton(onClick = { selectedHistoricalId = null }) { Text("‹ 返回历史律制列表") }
@@ -253,6 +245,8 @@ internal fun TraditionalMusicLab() {
                 } else {
                     Text("历史律制", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                     Text("选择一套历史方案。已接入计算核心的方案会立即改变五音与十二律结果；其余方案仅打开研究档案，不会伪装成已经生效的算法。",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("目录排序参考基础地位、历史影响与研究状态；这是浏览顺序，不是精确的学术认同率或统一权威排名。同一层级按目录编排顺序展示。",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     rankedSchemes.forEachIndexed { index, scheme ->
                         val active = ToneSession.activeHistoricalSchemeId == scheme.id
