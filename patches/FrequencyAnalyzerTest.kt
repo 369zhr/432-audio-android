@@ -104,6 +104,17 @@ class FrequencyAnalyzerTest {
         assertEquals(220.0, reading!!, 1.0)
     }
 
+    @Test fun yinEstimateExposesPeriodicityScoreSeparatelyFromFrequency() {
+        val estimate = FrequencyAnalyzer.estimateMonophonicFundamentalWithConfidence(
+            sine(440.0), 48_000
+        )
+        assertNotNull(estimate)
+        assertEquals(440.0, estimate!!.frequencyHz, 1.0)
+        assertTrue(estimate.periodicityConfidence in 0.0..1.0)
+        assertTrue("A clean periodic tone should have a strong periodicity score",
+            estimate.periodicityConfidence > 0.8)
+    }
+
     @Test fun yinEstimatorKeepsPureToneAtItsActualFundamental() {
         val reading = FrequencyAnalyzer.estimateMonophonicFundamental(sine(440.0), 48_000)
         assertNotNull(reading)
