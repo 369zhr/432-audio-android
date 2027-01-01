@@ -45,22 +45,6 @@ jobs:
           main = Path("source/app/src/main/java/com/example/audi432/MainActivity.kt")
           text = main.read_text()
           text = "\n".join(line for line in text.splitlines() if line.strip() != "import kotlinx.coroutines.flow.collectAsState") + "\n"
-          text = text.replace(
-              '                Text(monitor.message, style = MaterialTheme.typography.bodySmall)',
-              '''                monitor.targetPitchName?.let { targetName ->
-                      Text(
-                          "当前目标：$targetName · ${monitor.targetFrequencyHz?.let { "%.2f Hz".format(it) } ?: "—"}",
-                          style = MaterialTheme.typography.bodySmall
-                      )
-                      Text(
-                          monitor.deviationCents?.let { "相对目标偏差：%+.1f 音分（频谱主峰）".format(it) }
-                              ?: "等待有效偏差",
-                          style = MaterialTheme.typography.bodySmall
-                      )
-                  }
-                  Text(monitor.message, style = MaterialTheme.typography.bodySmall)''',
-              1
-          )
           main.write_text(text)
           shizuku = Path("source/app/src/main/java/com/example/audi432/ShizukuActivation.kt")
           text = shizuku.read_text()
@@ -182,6 +166,22 @@ jobs:
           text = text[:output_start] + replacement + text[output_end:]
           text = text.replace('"INPUT 是被允许捕获的应用媒体音频主峰；OUTPUT 是应用内 440 Hz 测试音经过 DSP 后的主峰。两者当前是独立测试链路。",',
               '"这里只显示 Android 允许捕获的媒体音频主峰与频谱；受保护或禁止捕获的应用可能没有数据。当前没有全局变调处理。",')
+          text = text.replace(
+              '                Text(monitor.message, style = MaterialTheme.typography.bodySmall)',
+              '''                monitor.targetPitchName?.let { targetName ->
+                      Text(
+                          "当前目标：$targetName · ${monitor.targetFrequencyHz?.let { "%.2f Hz".format(it) } ?: "—"}",
+                          style = MaterialTheme.typography.bodySmall
+                      )
+                      Text(
+                          monitor.deviationCents?.let { "相对目标偏差：%+.1f 音分（频谱主峰）".format(it) }
+                              ?: "等待有效偏差",
+                          style = MaterialTheme.typography.bodySmall
+                      )
+                  }
+                  Text(monitor.message, style = MaterialTheme.typography.bodySmall)''',
+              1
+          )
           main.write_text(text)
           manifest = Path("source/app/src/main/AndroidManifest.xml")
           manifest_text = manifest.read_text().replace('android:label="432 Audio"', 'android:label="中华音律实验室"')
