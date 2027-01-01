@@ -11,8 +11,9 @@ object GlobalAudioEffectInventory {
     fun scan(): String {
         return try {
             val effects = AudioEffect.queryEffects().orEmpty()
+            val sessionZeroProbe = probeSessionZero()
             if (effects.isEmpty()) {
-                return "系统未向普通应用公开可枚举的音效实现。\n这不等于系统绝对没有厂商私有音效。"
+                return "系统未向普通应用公开可枚举的音效实现。\n$sessionZeroProbe\n这不等于系统绝对没有厂商私有音效。"
             }
 
             val sorted = effects.sortedWith(
@@ -23,8 +24,6 @@ object GlobalAudioEffectInventory {
                 listOf("pitch", "pitch shift", "pitch-shift", "transpos", "frequency shift", "time stretch")
                     .any(searchable::contains)
             }
-
-            val sessionZeroProbe = probeSessionZero()
 
             buildString {
                 append("发现 ${effects.size} 个系统音效描述。\n")
