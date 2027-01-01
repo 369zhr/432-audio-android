@@ -207,6 +207,13 @@ class TraditionalToneEngineTest {
         assertEquals(11, profile?.config?.gongIndex)
     }
 
+    @Test fun renamingCustomToneProfilePreservesItsSavedTuningConfiguration() {
+        val original = ToneProfile("旧名称", ToneConfig(LawMode.EQUAL, 432f, 7))
+        val renamed = ToneProfileRules.rename(original, " 新名称 ")
+        assertEquals("新名称", renamed?.name)
+        assertEquals(original.config, renamed?.config)
+    }
+
     @Test fun invalidCustomToneProfileValuesFallBackSafelyAndBlankNamesAreRejected() {
         val profile = ToneProfileRules.normalize(
             ToneProfile("  安全默认  ", ToneConfig(LawMode.SANFEN, Float.NaN, -4))
