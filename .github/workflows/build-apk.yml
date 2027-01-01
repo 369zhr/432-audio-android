@@ -45,6 +45,22 @@ jobs:
           main = Path("source/app/src/main/java/com/example/audi432/MainActivity.kt")
           text = main.read_text()
           text = "\n".join(line for line in text.splitlines() if line.strip() != "import kotlinx.coroutines.flow.collectAsState") + "\n"
+          text = text.replace(
+              '                Text(monitor.message, style = MaterialTheme.typography.bodySmall)',
+              '''                monitor.targetPitchName?.let { targetName ->
+                      Text(
+                          "当前目标：$targetName · ${monitor.targetFrequencyHz?.let { "%.2f Hz".format(it) } ?: "—"}",
+                          style = MaterialTheme.typography.bodySmall
+                      )
+                      Text(
+                          monitor.deviationCents?.let { "相对目标偏差：%+.1f 音分（频谱主峰）".format(it) }
+                              ?: "等待有效偏差",
+                          style = MaterialTheme.typography.bodySmall
+                      )
+                  }
+                  Text(monitor.message, style = MaterialTheme.typography.bodySmall)''',
+              1
+          )
           main.write_text(text)
           shizuku = Path("source/app/src/main/java/com/example/audi432/ShizukuActivation.kt")
           text = shizuku.read_text()
