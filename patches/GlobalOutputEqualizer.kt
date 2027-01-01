@@ -19,9 +19,9 @@ object GlobalOutputEqualizer {
     fun enable(settings: EqSettings): String {
         if (Build.VERSION.SDK_INT < 28) return "系统版本不支持 DynamicsProcessing"
         disable()
+        val normalized = settings.normalized()
+        if (!normalized.enabled) return "均衡器总开关已关闭；未启用设备级 EQ。"
         return try {
-            val normalized = settings.normalized()
-            if (!normalized.enabled) return "均衡器总开关已关闭；未启用设备级 EQ。"
             val channel = DynamicsProcessing.Channel(
                 normalized.preampDb, true, 16, false, 0, false, 0, false
             )
