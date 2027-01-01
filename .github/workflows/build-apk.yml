@@ -194,6 +194,18 @@ jobs:
                           style = MaterialTheme.typography.bodySmall
                       )
                   }
+                  monitor.harmonicGroup?.let { group ->
+                      Text(
+                          "谐波关系假设：候选基频 %.2f Hz · 匹配成分 %d · 证据评分 %.0f%%".format(
+                              group.candidateFundamentalHz, group.components.size, group.evidenceScore * 100.0
+                          ),
+                          style = MaterialTheme.typography.bodySmall
+                      )
+                      Text(
+                          "这是整数倍频率关系的数学归组，不证明来自同一声源；编钟等非谐性声学结构可能不符合该模型。评分不是概率。",
+                          style = MaterialTheme.typography.bodySmall
+                      )
+                  }
                   if (monitor.spectralPeaks.isNotEmpty()) {
                       Text("频谱成分（不是音符识别）", style = MaterialTheme.typography.labelMedium)
                       monitor.spectralPeaks.take(6).forEachIndexed { index, peak ->
