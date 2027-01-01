@@ -97,6 +97,12 @@ internal object TuningEngine {
         return TuningSnapshot(laws, pentatonic(config), generationOrder(config))
     }
 
+    /** Signed pitch distance from the active target; positive means the observed peak is sharp. */
+    fun deviationCents(observedHz: Double, targetHz: Double): Double? {
+        if (!observedHz.isFinite() || !targetHz.isFinite() || observedHz <= 0.0 || targetHz <= 0.0) return null
+        return 1200.0 * ln(observedHz / targetHz) / ln(2.0)
+    }
+
     fun selectedPitch(config: ToneConfig, kind: PitchSelectionKind, index: Int): TuningPitch =
         when (kind) {
             PitchSelectionKind.FIVE_TONE -> pentatonic(config)[index.coerceIn(0, 4)]
