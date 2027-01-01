@@ -112,6 +112,88 @@ object FrequencyAnalyzer {
         return FrequencyReading(frequency, sqrt(peakPower), confidence, spectrum)
     }
 
+    /**
+     * Experimental monophonic fundamental estimator based on the YIN difference function.
+     *
+     * Unlike dominantFrequency(), this looks for waveform periodicity and can therefore
+     * recover a weak fundamental when its second harmonic is stronger. It is intended
+     * for one pitched source at a time; polyphonic mixtures and two-tone bells require
+     * a multi-pitch / partial-tracking model and must not be interpreted as one note.
+     *
+     * Returns null for silence, weak/noisy signals without a clear periodicity minimum,
+     * or inputs too short for the requested frequency range.
+     */
+    fun estimateMonophonicFundamental(
+        pcm: ShortArray,
+        sampleRate: Int,
+        minHz: Double = 55.0,
+        maxHz: Double = 1200.0,
+        threshold: Double = 0.18
+    ): Double? {
+        if (sampleRate <= 0 || minHz <= 0.0 || maxHz <= minHz ||
+            threshold <= 0.0 || threshold >= 1.0 || pcm.size < 1024) return null
+
+        val size = Integer.highestOneBit(pcm.size)
+        val signal = DoubleArray(size)
+        var mean = 0.0
+        for (i in 0 until size) mean += pcm[i].toDouble()
+        mean /= size
+        var energy = 0.0
+        for (i in 0 until size) {
+            signal[i] = pcm[i].toDouble() - mean
+            energy += signal[i] * signal[i]
+        }
+        if (energy / size < 25.0) return null
+
+        val minTau = maxOf(2, (sampleRate / maxHz).toInt())
+        val maxTau = minOf(size / 2, (sampleRate / minHz).toInt())
+        if (maxTau <= minTau + 2) return null
+
+        val difference = DoubleArray(maxTau + 1)
+        for (tau in 1..maxTau) {
+            var sum = 0.0
+            val limit = size - tau
+            for (i in 0 until limit) {
+                val delta = signal[i] - signal[i + tau]
+                sum += delta * delta
+            }
+            difference[tau] = sum
+        }
+
+        // Cumulative mean normalized difference function (YIN CMNDF).
+        val normalized = DoubleArray(maxTau + 1)
+        var running = 0.0
+        normalized[0] = 1.0
+        for (tau in 1..maxTau) {
+            running += difference[tau]
+            normalized[tau] = if (running > 1e-20) difference[tau] * tau / running else 1.0
+        }
+
+        // Select the first sufficiently deep local minimum, avoiding a later octave error.
+        var selectedTau = -1
+        var tau = minTau
+        while (tau <= maxTau) {
+            if (normalized[tau] < threshold) {
+                while (tau < maxTau && normalized[tau + 1] < normalized[tau]) tau++
+                selectedTau = tau
+                break
+            }
+            tau++
+        }
+        if (selectedTau < 0) return null
+
+        val left = normalized[maxOf(minTau, selectedTau - 1)]
+        val center = normalized[selectedTau]
+        val right = normalized[minOf(maxTau, selectedTau + 1)]
+        val denominator = left - 2.0 * center + right
+        val offset = if (kotlin.math.abs(denominator) > 1e-12) {
+            (0.5 * (left - right) / denominator).coerceIn(-1.0, 1.0)
+        } else 0.0
+        val refinedTau = selectedTau + offset
+        if (refinedTau <= 0.0) return null
+        return sampleRate.toDouble() / refinedTau
+    }
+
     private fun fft(real: DoubleArray, imag: DoubleArray) {
         val n = real.size
         var j = 0
