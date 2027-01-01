@@ -49,10 +49,9 @@ class SpectralPeakTracker(
         val matchedPeaks = mutableSetOf<Int>()
         val next = mutableListOf<SpectralTrack>()
         for (candidate in candidates) {
-            if (!matchedTracks.add(candidate.trackIndex) || !matchedPeaks.add(candidate.peakIndex)) {
-                matchedTracks.remove(candidate.trackIndex).also { /* no state change when already matched */ }
-                continue
-            }
+            if (candidate.trackIndex in matchedTracks || candidate.peakIndex in matchedPeaks) continue
+            matchedTracks.add(candidate.trackIndex)
+            matchedPeaks.add(candidate.peakIndex)
             val old = current[candidate.trackIndex]
             val peak = valid[candidate.peakIndex]
             next += SpectralTrack(
