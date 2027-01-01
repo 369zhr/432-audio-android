@@ -67,6 +67,7 @@ jobs:
           cp patches/TuningEngine.kt source/app/src/main/java/com/example/audi432/TuningEngine.kt
           cp patches/FrequencyAnalyzer.kt source/app/src/main/java/com/example/audi432/FrequencyAnalyzer.kt
           cp patches/PlaybackCaptureService.kt source/app/src/main/java/com/example/audi432/PlaybackCaptureService.kt
+          cp patches/AudioMonitorState.kt source/app/src/main/java/com/example/audi432/AudioMonitorState.kt
           cp patches/HistoricalTuningCatalog.kt source/app/src/main/java/com/example/audi432/HistoricalTuningCatalog.kt
           cp patches/AppShell.kt source/app/src/main/java/com/example/audi432/AppShell.kt
           cp patches/JadeHome.kt source/app/src/main/java/com/example/audi432/JadeHome.kt
