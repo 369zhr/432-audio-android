@@ -196,4 +196,27 @@ class TraditionalToneEngineTest {
             changedGong, PitchSelectionKind.FIVE_TONE, 2).frequencyHz)
     }
 
+
+    @Test fun sanfenTwelveLuRatiosMatchTheNamedHistoricalCycle() {
+        val expected = listOf(
+            1.0,
+            2187.0 / 2048.0,
+            9.0 / 8.0,
+            19683.0 / 16384.0,
+            81.0 / 64.0,
+            177147.0 / 131072.0,
+            729.0 / 512.0,
+            3.0 / 2.0,
+            6561.0 / 4096.0,
+            27.0 / 16.0,
+            59049.0 / 32768.0,
+            243.0 / 128.0
+        )
+        val actual = TuningEngine.ratios(LawMode.SANFEN)
+        assertEquals(12, actual.size)
+        actual.zip(expected).forEachIndexed { index, pair ->
+            assertEquals("lü=" + TuningEngine.luNames[index], pair.second, pair.first, 1e-12)
+        }
+    }
+
 }
