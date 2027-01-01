@@ -94,4 +94,19 @@ class FrequencyAnalyzerTest {
     @Test fun silenceDoesNotProduceAFakeFrequency() {
         assertNull(FrequencyAnalyzer.dominantFrequency(ShortArray(4096), 48_000))
     }
+    @Test fun yinEstimatorTracksNonBinAlignedPitchesAcrossSampleRates() {
+        val cases = listOf(
+            Triple(113.7, 48_000, 4096),
+            Triple(997.3, 44_100, 4096),
+            Triple(261.63, 44_100, 4096)
+        )
+        cases.forEach { (expected, sampleRate, size) ->
+            val reading = FrequencyAnalyzer.estimateMonophonicFundamental(
+                sine(expected, sampleRate, size), sampleRate
+            )
+            assertNotNull("YIN should detect $expected Hz at $sampleRate Hz", reading)
+            assertEquals(expected, reading!!, 1.5)
+        }
+    }
+
 }
