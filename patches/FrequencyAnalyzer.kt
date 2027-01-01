@@ -169,20 +169,42 @@ object FrequencyAnalyzer {
             normalized[tau] = if (running > 1e-20) difference[tau] * tau / running else 1.0
         }
 
-        // Select the deepest local periodicity minimum, rather than the first one.
-        // A strong second harmonic can create an earlier half-period dip; choosing the
-        // clearest full-period minimum helps avoid that common octave error.
+        // Start with the first clear periodicity minimum. Selecting the globally
+        // deepest trough is unsafe: a pure tone also repeats at 2x, 3x and 4x its
+        // period, and finite windows can make those longer-lag troughs look deeper.
         var selectedTau = -1
-        var bestValue = threshold
         for (candidate in minTau..maxTau) {
             val isLocalMinimum = candidate == maxTau ||
                 normalized[candidate] <= normalized[candidate + 1]
-            if (isLocalMinimum && normalized[candidate] < bestValue) {
+            if (isLocalMinimum && normalized[candidate] < threshold) {
                 selectedTau = candidate
-                bestValue = normalized[candidate]
+                break
             }
         }
         if (selectedTau < 0) return null
+
+        // A strong second harmonic can create a half-period candidate whose
+        // periodicity is only moderately clear. In that case, check specifically
+        // for a much clearer full-period trough near 2x the lag. Do not keep
+        // searching for arbitrary deeper multiples: that causes subharmonic errors.
+        if (normalized[selectedTau] > 0.02) {
+            val doubled = selectedTau * 2
+            val radius = maxOf(2, (selectedTau * 0.03).toInt())
+            val from = maxOf(minTau, doubled - radius)
+            val to = minOf(maxTau, doubled + radius)
+            var fullPeriodTau = -1
+            var fullPeriodValue = 0.02
+            for (candidate in from..to) {
+                val isLocalMinimum =
+                    (candidate == from || normalized[candidate] <= normalized[candidate - 1]) &&
+                    (candidate == to || normalized[candidate] <= normalized[candidate + 1])
+                if (isLocalMinimum && normalized[candidate] < fullPeriodValue) {
+                    fullPeriodTau = candidate
+                    fullPeriodValue = normalized[candidate]
+                }
+            }
+            if (fullPeriodTau >= 0) selectedTau = fullPeriodTau
+        }
 
         val left = normalized[maxOf(minTau, selectedTau - 1)]
         val center = normalized[selectedTau]
