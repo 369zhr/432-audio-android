@@ -55,6 +55,29 @@ class FrequencyAnalyzerTest {
         assertEquals(440.0, reading!!.dominantFrequencyHz, 0.05)
     }
 
+    @Test fun analyzerExposesMultipleSpectralComponentsWithoutCallingThemNotes() {
+        val sampleRate = 48_000
+        val samples = ShortArray(4096) { index ->
+            val t = index.toDouble() / sampleRate
+            val toneA = sin(2.0 * PI * 220.0 * t) * 8_000.0
+            val toneB = sin(2.0 * PI * 329.63 * t) * 6_000.0
+            (toneA + toneB).toInt().toShort()
+        }
+        val reading = FrequencyAnalyzer.dominantFrequency(samples, sampleRate)
+        assertNotNull(reading)
+        val peaks = reading!!.spectralPeaks
+        assertTrue("Expected at least two spectral components", peaks.size >= 2)
+        assertTrue(
+            "Expected a component near 220 Hz",
+            peaks.any { kotlin.math.abs(it.frequencyHz - 220.0) < 1.0 }
+        )
+        assertTrue(
+            "Expected a component near 329.63 Hz",
+            peaks.any { kotlin.math.abs(it.frequencyHz - 329.63) < 1.0 }
+        )
+        assertTrue(peaks.all { it.relativeMagnitude in 0.0..1.0 })
+    }
+
     @Test fun strongSecondHarmonicCanOutrankAWeakFundamental() {
         val sampleRate = 48_000
         val samples = ShortArray(4096) { index ->
