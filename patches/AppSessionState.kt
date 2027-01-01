@@ -62,6 +62,12 @@ internal object ToneSessionRules {
         if (scheme.implementation != HistoricalImplementation.CALCULATION_CORE) return null
         return current.copy(law = law)
     }
+
+    /** A law switch changes the calculation system, not the user's selected pitch identity. */
+    fun stateForHistoricalScheme(current: ToneSessionSnapshot, schemeId: String): ToneSessionSnapshot? {
+        val nextConfig = configForHistoricalScheme(current.config, schemeId) ?: return null
+        return current.copy(config = nextConfig, activeHistoricalSchemeId = schemeId)
+    }
 }
 
 internal object ToneSession {
@@ -227,19 +233,14 @@ internal object ToneSession {
     fun activateHistoricalScheme(context: Context, id: String) {
         val scheme = HistoricalTuningCatalog.findById(id) ?: return
         if (scheme.implementation != HistoricalImplementation.CALCULATION_CORE) return
-        val nextConfig = ToneSessionRules.configForHistoricalScheme(config, id) ?: return
+        val nextState = ToneSessionRules.stateForHistoricalScheme(snapshot(), id) ?: return
         val before = snapshot()
-        applyConfig(context, nextConfig)
-        selectedToneIndex = 0
-        selectedLyuIndex = 0
-        pitchSelectionKind = PitchSelectionKind.FIVE_TONE
-        activeHistoricalSchemeId = id
-        context.applicationContext.getSharedPreferences("tone_lab", Context.MODE_PRIVATE).edit()
-            .putString("active_historical_scheme", id)
-            .putInt("selected_tone_index", 0)
-            .putInt("selected_lyu_index", 0)
-            .putString("pitch_selection_kind", PitchSelectionKind.FIVE_TONE.name)
-            .apply()
+        applyConfig(context, nextState.config)
+        selectedToneIndex = nextState.selectedToneIndex
+        selectedLyuIndex = nextState.selectedLyuIndex
+        pitchSelectionKind = nextState.pitchSelectionKind
+        activeHistoricalSchemeId = nextState.activeHistoricalSchemeId
+        persistSelection(context)
         publishSnapshot()
         if (before != snapshot()) rememberUndo(before)
     }
