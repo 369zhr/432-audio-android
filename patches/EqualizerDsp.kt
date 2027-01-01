@@ -1,5 +1,8 @@
 package com.example.audi432
 
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.pow
@@ -78,6 +81,66 @@ object AudioDspSettings {
 
     fun update(settings: EqSettings) {
         current = settings.normalized()
+    }
+
+    fun load(context: Context): EqSettings {
+        val raw = context.getSharedPreferences("audio_dsp_settings", Context.MODE_PRIVATE)
+            .getString("settings_v1", null) ?: return EqSettings.FLAT.also(::update)
+        return try {
+            val root = JSONObject(raw)
+            val graphic = root.optJSONArray("graphic")
+            val peq = root.optJSONArray("peq")
+            val filters = ArrayList<ParametricEqBand>()
+            if (peq != null) {
+                for (index in 0 until peq.length()) {
+                    val item = peq.optJSONObject(index) ?: continue
+                    val type = try {
+                        EqFilterType.valueOf(item.optString("type", "PEAK"))
+                    } catch (_: Throwable) {
+                        EqFilterType.PEAK
+                    }
+                    filters += ParametricEqBand(
+                        item.optBoolean("enabled", false),
+                        item.optDouble("frequency", 1000.0).toFloat(),
+                        item.optDouble("gain", 0.0).toFloat(),
+                        item.optDouble("q", 1.0).toFloat(),
+                        type
+                    )
+                }
+            }
+            EqSettings(
+                enabled = root.optBoolean("enabled", true),
+                preampDb = root.optDouble("preamp", 0.0).toFloat(),
+                graphicDb = List(16) { graphic?.optDouble(it, 0.0)?.toFloat() ?: 0f },
+                parametricBands = if (filters.isEmpty()) EqSettings.FLAT.parametricBands else filters
+            ).normalized().also(::update)
+        } catch (_: Throwable) {
+            EqSettings.FLAT.also(::update)
+        }
+    }
+
+    fun save(context: Context, settings: EqSettings) {
+        val value = settings.normalized()
+        val root = JSONObject()
+            .put("enabled", value.enabled)
+            .put("preamp", value.preampDb.toDouble())
+        val graphic = JSONArray()
+        value.graphicDb.forEach { graphic.put(it.toDouble()) }
+        root.put("graphic", graphic)
+        val peq = JSONArray()
+        value.parametricBands.forEach { band ->
+            peq.put(
+                JSONObject()
+                    .put("enabled", band.enabled)
+                    .put("frequency", band.frequencyHz.toDouble())
+                    .put("gain", band.gainDb.toDouble())
+                    .put("q", band.q.toDouble())
+                    .put("type", band.type.name)
+            )
+        }
+        root.put("peq", peq)
+        context.getSharedPreferences("audio_dsp_settings", Context.MODE_PRIVATE)
+            .edit().putString("settings_v1", root.toString()).apply()
     }
 }
 
