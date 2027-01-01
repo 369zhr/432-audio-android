@@ -123,6 +123,7 @@ private fun ActivationCenter() {
     var serviceStatus by remember { mutableStateOf("尚未检测") }
     var permissionStatus by remember { mutableStateOf("尚未检测") }
     var report by remember { mutableStateOf("尚未读取") }
+    var effectReport by remember { mutableStateOf("尚未扫描") }
     fun refreshShizukuState() {
         val running = ShizukuActivation.isServiceRunning()
         serviceStatus = if (running) "正在运行" else "未运行"
@@ -155,6 +156,10 @@ private fun ActivationCenter() {
                 ShizukuActivation.inspectAudioFramework(context) { report = it }
             }) { Text("读取系统音频诊断") }
             Text(report, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(onClick = {
+                effectReport = GlobalAudioEffectInventory.scan()
+            }) { Text("扫描系统音效与全局会话能力") }
+            Text(effectReport, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
