@@ -66,9 +66,9 @@ class ActivationUserService : IActivationService.Stub() {
                 "音效配置及注册信息",
                 arrayOf(
                     "sh", "-c",
-                    "for root in /vendor/etc /odm/etc /system/etc; do [ -d \"\$root\" ] || continue; find \"\$root\" -type f \\( -name 'audio_effects.xml' -o -name 'audio_effects_config.xml' -o -name 'audio_effects*.xml' \\) 2>/dev/null; done | while IFS= read -r f; do echo \"=== \$f\"; grep -niE 'libraries|library|effects|effect|uuid|postprocess|stream|apply|path' \"\$f\" 2>/dev/null | head -n 80; done"
+                    "for root in /vendor/etc /odm/etc /system/etc; do [ -d \"\$root\" ] || continue; find \"\$root\" -type f \\( -name 'audio_effects.xml' -o -name 'audio_effects_config.xml' -o -name 'audio_effects*.xml' \\) 2>/dev/null; done | while IFS= read -r f; do echo \"=== \$f\"; grep -niE -C 3 'libraries|library|effects|effect|uuid|postprocess|stream|apply|path' \"\$f\" 2>/dev/null | head -n 180; done"
                 ),
-                maxLines = 100
+                maxLines = 160
             ),
             CommandSpec(
                 "厂商音效库",
@@ -125,9 +125,30 @@ class ActivationUserService : IActivationService.Stub() {
 
             val output = outFuture.get(2, TimeUnit.SECONDS)
             val errors = errFuture.get(2, TimeUnit.SECONDS)
-            val selected = if (spec.filters.isEmpty()) output else output.filter { line ->
-                val lower = line.lowercase()
-                spec.filters.any { lower.contains(it) }
+            // Keep nearby lines around each match. Filtering individual lines used to
+            // discard the surrounding XML effect/library blocks and AudioFlinger chain
+            // headers, making UUID-to-library and session-to-effect relationships unreadable.
+            val selected = if (spec.filters.isEmpty()) {
+                output
+            } else {
+                val include = BooleanArray(output.size)
+                output.forEachIndexed { index, line ->
+                    val lower = line.lowercase()
+                    if (spec.filters.any { lower.contains(it) }) {
+                        for (nearby in (index - 3).coerceAtLeast(0)..(index + 3).coerceAtMost(output.lastIndex)) {
+                            include[nearby] = true
+                        }
+                    }
+                }
+                val indices = include.indices.filter { include[it] }
+                buildList {
+                    var previous = -2
+                    indices.forEach { index ->
+                        if (index > previous + 1) add("…（中间省略）…")
+                        add(output[index])
+                        previous = index
+                    }
+                }
             }
 
             return buildString {
@@ -136,6 +157,7 @@ class ActivationUserService : IActivationService.Stub() {
                 } else {
                     selected.take(spec.maxLines).forEach { append(it.take(300)).append('\n') }
                     if (selected.size > spec.maxLines) append("（已截断）\n")
+                    if (spec.filters.isNotEmpty()) append("（保留匹配行前后各 3 行上下文）\n")
                 }
                 if (errors.isNotEmpty()) {
                     append("stderr：")
