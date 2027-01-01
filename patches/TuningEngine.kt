@@ -97,6 +97,38 @@ internal object TuningEngine {
         return TuningSnapshot(laws, pentatonic(config), generationOrder(config))
     }
 
+    /**
+     * A constant global pitch shifter cannot implement a complete non-equal temperament:
+     * each note needs a different correction. This ratio is therefore only the selected
+     * note's deviation from its equal-tempered reference, suitable for a calibration probe
+     * and explicitly not a full polyphonic temperament renderer.
+     */
+    fun selectedNoteTemperamentRatio(
+        config: ToneConfig,
+        kind: PitchSelectionKind,
+        index: Int
+    ): Double {
+        val normalizedIndex = when (kind) {
+            PitchSelectionKind.TWELVE_LU -> index.coerceIn(0, 11)
+            PitchSelectionKind.FIVE_TONE -> {
+                val steps = listOf(0, 2, 4, 7, 9)
+                config.gongIndex.coerceIn(0, 11) + steps[index.coerceIn(0, 4)]
+            }
+        }
+        val selected = selectedPitch(config, kind, index)
+        val equalTemperedReference = config.huangzhongHz.toDouble() *
+            2.0.pow(normalizedIndex / 12.0)
+        return selected.frequencyHz / equalTemperedReference
+    }
+
+    fun selectedNoteTemperamentRatio(snapshot: ToneSessionSnapshot): Double =
+        selectedNoteTemperamentRatio(
+            snapshot.config,
+            snapshot.pitchSelectionKind,
+            if (snapshot.pitchSelectionKind == PitchSelectionKind.FIVE_TONE)
+                snapshot.selectedToneIndex else snapshot.selectedLyuIndex
+        )
+
     /** Signed pitch distance from the active target; positive means the observed peak is sharp. */
     fun deviationCents(observedHz: Double, targetHz: Double): Double? {
         if (!observedHz.isFinite() || !targetHz.isFinite() || observedHz <= 0.0 || targetHz <= 0.0) return null
