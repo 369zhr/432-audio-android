@@ -1,0 +1,109 @@
+package com.example.audi432
+
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.sin
+
+@Composable
+internal fun FrequencyGeneratorCard() {
+    var hz by remember { mutableFloatStateOf(440f) }
+    var playing by remember { mutableStateOf(false) }
+    val generator = remember { SineFrequencyGenerator() }
+    DisposableEffect(Unit) { onDispose { generator.stop() } }
+    Card {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("可调频率发生器", style = MaterialTheme.typography.titleLarge)
+            Text("连续纯音测试源。默认 440 Hz，可拖动调节或选择常用频率。", style = MaterialTheme.typography.bodySmall)
+            Text("%.2f Hz".format(hz), style = MaterialTheme.typography.displayMedium)
+            Slider(value = hz, onValueChange = { hz = it; generator.setFrequency(it) }, valueRange = 80f..1200f)
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                listOf(128f, 220f, 256f, 432f, 440f, 512f, 880f).forEach {
+                    OutlinedButton(onClick = { hz = it; generator.setFrequency(it) }) { Text(it.toInt().toString()) }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    if (playing) { generator.stop(); playing = false }
+                    else playing = generator.start(hz)
+                }) { Text(if (playing) "停止发声" else "开始发声") }
+                OutlinedButton(onClick = { hz = 440f; generator.setFrequency(hz) }) { Text("重置") }
+            }
+            Text(if (playing) "正在输出原始测试音：%.2f Hz".format(hz) else "发生器已停止")
+            Text(
+                "注意：此数值是送入 Android 音频系统的原始频率，不是处理后的实测值。发生器能发声不代表全局变调已生效；最终还需独立回采输出并测量频率。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private class SineFrequencyGenerator {
+    @Volatile private var hz = 440.0
+    @Volatile private var running = false
+    @Volatile private var track: AudioTrack? = null
+
+    fun setFrequency(value: Float) { if (value.isFinite()) hz = value.toDouble().coerceIn(80.0, 1200.0) }
+
+    @Synchronized fun start(value: Float): Boolean {
+        if (running) return true
+        setFrequency(value)
+        val rate = 48_000
+        val minimum = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        if (minimum <= 0) return false
+        val audio = try {
+            AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(maxOf(minimum, 4096))
+                .setTransferMode(AudioTrack.MODE_STREAM).build()
+        } catch (_: Throwable) { return false }
+        if (audio.state != AudioTrack.STATE_INITIALIZED) { audio.release(); return false }
+        track = audio
+        running = true
+        Thread({
+            val buffer = ShortArray(1024)
+            var phase = 0.0
+            try {
+                audio.play()
+                while (running) {
+                    val step = 2.0 * PI * hz / rate
+                    for (i in buffer.indices) {
+                        buffer[i] = (sin(phase) * 5200.0).toInt().toShort()
+                        phase += step
+                        if (phase >= 2.0 * PI) phase -= 2.0 * PI
+                    }
+                    if (audio.write(buffer, 0, buffer.size) < 0) break
+                }
+            } catch (_: Throwable) {
+            } finally {
+                synchronized(this) {
+                    running = false
+                    if (track === audio) track = null
+                    try { audio.stop() } catch (_: Throwable) {}
+                    try { audio.release() } catch (_: Throwable) {}
+                }
+            }
+        }, "432-frequency-generator").apply { isDaemon = true; start() }
+        return true
+    }
+
+    @Synchronized fun stop() {
+        running = false
+        val audio = track
+        track = null
+        try { audio?.pause() } catch (_: Throwable) {}
+        try { audio?.flush() } catch (_: Throwable) {}
+        try { audio?.stop() } catch (_: Throwable) {}
+        try { audio?.release() } catch (_: Throwable) {}
+    }
+}
