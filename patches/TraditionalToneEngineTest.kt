@@ -328,6 +328,55 @@ class TraditionalToneEngineTest {
     }
 
 
+    @Test fun selectedNoteCorrectionIsUnityForEqualTemperament() {
+        for (gong in 0..11) {
+            val config = ToneConfig(LawMode.EQUAL, 256f, gong)
+            for (index in 0..4) {
+                assertEquals(1.0, TuningEngine.selectedNoteTemperamentRatio(
+                    config, PitchSelectionKind.FIVE_TONE, index
+                ), 1e-10)
+            }
+            for (index in 0..11) {
+                assertEquals(1.0, TuningEngine.selectedNoteTemperamentRatio(
+                    config, PitchSelectionKind.TWELVE_LU, index
+                ), 1e-10)
+            }
+        }
+    }
+
+    @Test fun sanfenCorrectionIsMicrotonalNotAnAbsoluteHuangzhongToA4Ratio() {
+        for (gong in 0..11) {
+            val config = ToneConfig(LawMode.SANFEN, 256f, gong)
+            for (index in 0..4) {
+                val ratio = TuningEngine.selectedNoteTemperamentRatio(
+                    config, PitchSelectionKind.FIVE_TONE, index
+                )
+                assertTrue(ratio in 0.95..1.05)
+                assertTrue(ratio != 256.0 / 440.0)
+            }
+            for (index in 0..11) {
+                val ratio = TuningEngine.selectedNoteTemperamentRatio(
+                    config, PitchSelectionKind.TWELVE_LU, index
+                )
+                assertTrue(ratio in 0.95..1.05)
+            }
+        }
+    }
+
+    @Test fun immutableSessionSnapshotProducesSameAudioCorrectionAsVisibleSelection() {
+        val state = ToneSessionSnapshot(
+            ToneConfig(LawMode.SANFEN, 256f, 4), 3, 8,
+            PitchSelectionKind.FIVE_TONE, HistoricalTuningCatalog.DEFAULT_SCHEME_ID
+        )
+        assertEquals(
+            TuningEngine.selectedNoteTemperamentRatio(
+                state.config, state.pitchSelectionKind, state.selectedToneIndex
+            ),
+            TuningEngine.selectedNoteTemperamentRatio(state),
+            1e-12
+        )
+    }
+
     @Test fun pitchDeviationUsesCurrentTargetAndSignedCents() {
         val target = TuningEngine.selectedPitch(ToneConfig(LawMode.SANFEN, 256f, 0), PitchSelectionKind.FIVE_TONE, 0)
         assertEquals(256.0, target.frequencyHz, 0.0001)
