@@ -69,12 +69,14 @@ jobs:
           cp patches/PlaybackCaptureService.kt source/app/src/main/java/com/example/audi432/PlaybackCaptureService.kt
           cp patches/AudioMonitorState.kt source/app/src/main/java/com/example/audi432/AudioMonitorState.kt
           cp patches/SpectralPeakTracker.kt source/app/src/main/java/com/example/audi432/SpectralPeakTracker.kt
+          cp patches/HarmonicGrouping.kt source/app/src/main/java/com/example/audi432/HarmonicGrouping.kt
           cp patches/HistoricalTuningCatalog.kt source/app/src/main/java/com/example/audi432/HistoricalTuningCatalog.kt
           cp patches/AppShell.kt source/app/src/main/java/com/example/audi432/AppShell.kt
           cp patches/JadeHome.kt source/app/src/main/java/com/example/audi432/JadeHome.kt
           cp patches/BellLaboratory.kt source/app/src/main/java/com/example/audi432/BellLaboratory.kt
           cp patches/TraditionalToneEngineTest.kt source/app/src/test/java/com/example/audi432/TraditionalToneEngineTest.kt
           cp patches/FrequencyAnalyzerTest.kt source/app/src/test/java/com/example/audi432/FrequencyAnalyzerTest.kt
+          cp patches/HarmonicGroupingTest.kt source/app/src/test/java/com/example/audi432/HarmonicGroupingTest.kt
           cp patches/WirelessDebuggingGuide.kt source/app/src/main/java/com/example/audi432/WirelessDebuggingGuide.kt
           cp patches/ShizukuActivation.kt source/app/src/main/java/com/example/audi432/ShizukuActivation.kt
           cp patches/ArchiveDesignSystem.kt source/app/src/main/java/com/example/audi432/ArchiveDesignSystem.kt
