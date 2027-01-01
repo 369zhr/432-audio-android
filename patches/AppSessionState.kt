@@ -26,6 +26,12 @@ internal data class ToneSessionSnapshot(
     val activeHistoricalSchemeId: String
 )
 
+/** One immutable audio-side view prevents pitch and ratio being read from different UI updates. */
+internal data class AudioTuningTarget(
+    val pitch: TuningPitch,
+    val pitchRatio: Double
+)
+
 /** A user-owned preset. It is intentionally independent of the currently active law. */
 internal data class ToneProfile(
     val name: String,
@@ -93,13 +99,22 @@ internal object ToneSession {
         ToneConfig(), 0, 0, PitchSelectionKind.FIVE_TONE, HistoricalTuningCatalog.DEFAULT_SCHEME_ID
     )
 
-    /** Immutable target published on the UI thread for audio-service reads. */
-    val audioTargetPitch: TuningPitch
-        get() = TuningEngine.selectedPitch(publishedSnapshot)
+    /**
+     * Read one volatile snapshot exactly once so an audio buffer never combines
+     * the pitch from one selection with the ratio from a newer selection.
+     */
+    val audioTuningTarget: AudioTuningTarget
+        get() {
+            val state = publishedSnapshot
+            return AudioTuningTarget(
+                pitch = TuningEngine.selectedPitch(state),
+                pitchRatio = TuningEngine.selectedPitchToA4Ratio(state)
+            )
+        }
 
-    /** Maps the 440 Hz calibration reference to the currently selected note target. */
-    val audioPitchRatio: Double
-        get() = TuningEngine.selectedPitchToA4Ratio(publishedSnapshot)
+    /** Compatibility accessors for existing UI and service callers. */
+    val audioTargetPitch: TuningPitch get() = audioTuningTarget.pitch
+    val audioPitchRatio: Double get() = audioTuningTarget.pitchRatio
 
     private fun publishSnapshot() { publishedSnapshot = snapshot() }
 
