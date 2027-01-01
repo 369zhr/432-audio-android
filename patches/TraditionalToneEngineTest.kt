@@ -197,6 +197,27 @@ class TraditionalToneEngineTest {
     }
 
 
+    @Test fun customToneProfilesAreNormalizedWithoutChangingTheirSelectedLaw() {
+        val profile = ToneProfileRules.normalize(
+            ToneProfile("  我的宫调  ", ToneConfig(LawMode.EQUAL, 999f, 18))
+        )
+        assertEquals("我的宫调", profile?.name)
+        assertEquals(LawMode.EQUAL, profile?.config?.law)
+        assertEquals(440f, profile?.config?.huangzhongHz)
+        assertEquals(11, profile?.config?.gongIndex)
+    }
+
+    @Test fun invalidCustomToneProfileValuesFallBackSafelyAndBlankNamesAreRejected() {
+        val profile = ToneProfileRules.normalize(
+            ToneProfile("  安全默认  ", ToneConfig(LawMode.SANFEN, Float.NaN, -4))
+        )
+        assertEquals(256f, profile?.config?.huangzhongHz)
+        assertEquals(0, profile?.config?.gongIndex)
+        assertEquals(null, ToneProfileRules.normalize(
+            ToneProfile("   ", ToneConfig(LawMode.SANFEN, 256f, 0))
+        ))
+    }
+
     @Test fun sanfenTwelveLuRatiosMatchTheNamedHistoricalCycle() {
         val expected = listOf(
             1.0,
