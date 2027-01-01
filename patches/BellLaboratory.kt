@@ -189,7 +189,7 @@ internal fun AudioLaboratoryHome(activity: MainActivity, initialLab: String = "�
 
 @Composable
 private fun BellSoundTestPanel() {
-    var baseHz by remember { mutableIntStateOf(440) }
+    var baseHz by remember { mutableDoubleStateOf(ToneSession.currentPitch.frequencyHz) }
     var harmonicMode by remember { mutableStateOf(true) }
     var playing by remember { mutableStateOf(false) }
     val playbackScope = rememberCoroutineScope()
@@ -197,12 +197,15 @@ private fun BellSoundTestPanel() {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("标准谐波测试音", style = MaterialTheme.typography.titleLarge)
             Text("用于检查扬声器、耳机、频率检测与谐波显示。选择基频后播放；可切换纯基音或谐波叠加。")
-            Text("基频：${baseHz} Hz", style = MaterialTheme.typography.titleMedium)
+            Text("基频：%.3f Hz".format(baseHz), style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(256, 432, 440, 528).forEach { hz ->
-                    if (baseHz == hz) Button(onClick = { baseHz = hz }) { Text("$hz") }
-                    else OutlinedButton(onClick = { baseHz = hz }) { Text("$hz") }
+                listOf(256.0, 432.0, 440.0, 528.0).forEach { hz ->
+                    if (kotlin.math.abs(baseHz - hz) < 0.0001) Button(onClick = { baseHz = hz }) { Text("%.0f".format(hz)) }
+                    else OutlinedButton(onClick = { baseHz = hz }) { Text("%.0f".format(hz)) }
                 }
+            }
+            OutlinedButton(onClick = { baseHz = ToneSession.currentPitch.frequencyHz }) {
+                Text("同步当前全局选音（%.3f Hz）".format(ToneSession.currentPitch.frequencyHz))
             }
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Checkbox(checked = harmonicMode, onCheckedChange = { harmonicMode = it })
@@ -221,7 +224,7 @@ private fun BellSoundTestPanel() {
                     }
                 }
             }, enabled = !playing) { Text(if (playing) "正在播放…" else "播放测试音（2 秒）") }
-            Text("提示：请先调低音量。频谱峰值可能因扬声器响应、房间反射和检测窗函数而有差异。",
+            Text("这是应用内合成测试音，不是全局变调输出，也不是编钟录音。请先调低音量；频谱峰值可能因扬声器响应、房间反射和检测窗函数而有差异。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
