@@ -225,7 +225,6 @@ class PlaybackCaptureService : Service() {
                                     targetFrequencyHz = target.frequencyHz,
                                     deviationCents = deviation,
                                     analysisKind = if (reading == null) AudioAnalysisKind.NONE
-                                        else if (latestFundamental != null) AudioAnalysisKind.MONOPHONIC_FUNDAMENTAL
                                         else AudioAnalysisKind.DOMINANT_SPECTRAL_PEAK,
                                     message = when {
                                         reading == null -> "已捕获音频，未检测到稳定频谱峰值"
