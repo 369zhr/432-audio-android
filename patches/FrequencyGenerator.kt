@@ -87,9 +87,24 @@ internal fun FrequencyGeneratorCard() {
                 }) { Text(if (dspPlaying) "停止处理后校准音" else "播放处理后校准音") }
             }
             Text(
-                dspReading?.let { "DSP 处理后 PCM 主峰: %.2f Hz".format(it) }
-                    ?: "DSP 处理后 PCM 主峰: 等待有效测量",
+                dspReading?.let { "SoundTouch 处理后 PCM 主峰: %.2f Hz".format(it) }
+                    ?: "SoundTouch 处理后 PCM 主峰: 等待有效测量",
                 style = MaterialTheme.typography.bodyMedium
+            )
+            val measuredDeviation = dspReading?.let {
+                TuningEngine.deviationCents(it, selectedPitch.frequencyHz)
+            }
+            Text(
+                measuredDeviation?.let {
+                    "处理后 PCM 相对当前目标偏差：%+.1f 音分".format(it)
+                } ?: "处理后 PCM 目标偏差：等待有效测量",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                "本次目标映射：440 Hz × %.7f = %.2f Hz".format(
+                    tuningRatio, 440.0 * tuningRatio
+                ),
+                style = MaterialTheme.typography.bodySmall
             )
             Text(
                 "处理后校准音会把 440 Hz 信号送入 SoundTouch，按当前选中的宫商角徵羽或十二律目标频率进行整体移调，再测量 DSP 输出 PCM。它只验证本应用内部 DSP；不是设备级/系统全局处理，不是完整复音非平均律重渲染，也不是扬声器回采。",
