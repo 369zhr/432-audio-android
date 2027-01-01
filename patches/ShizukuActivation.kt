@@ -128,7 +128,7 @@ object ShizukuActivation {
             activeArgs = args
             activeConnection = connection
             Shizuku.bindUserService(args, connection)
-            publish("正在连接独立 Shell 通道……", onResult, false)
+            publish("正在连接独立 Shell 通道……", onResult, false, token)
         } catch (t: Throwable) {
             // Invalidate any Binder callback that may arrive after bindUserService failed.
             val failedGeneration = connectionGeneration.incrementAndGet()
