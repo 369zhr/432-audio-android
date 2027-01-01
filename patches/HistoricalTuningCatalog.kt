@@ -198,6 +198,21 @@ internal object HistoricalTuningCatalog {
         )
     )
 
+    /**
+     * Stable display order by broad historical/academic standing.
+     * This is a navigation heuristic, not a measured consensus or universal ranking.
+     * Ties preserve the catalog's curated chronology.
+     */
+    fun displayOrder(): List<HistoricalTuningScheme> = schemes.sortedBy {
+        when (it.recognition) {
+            HistoricalRecognition.FOUNDATIONAL -> 0
+            HistoricalRecognition.MAJOR -> 1
+            HistoricalRecognition.SPECIALIST -> 2
+            HistoricalRecognition.DEBATED -> 3
+            HistoricalRecognition.NEEDS_REVIEW -> 4
+        }
+    }
+
     fun findById(id: String): HistoricalTuningScheme? = schemes.firstOrNull { it.id == id }
 
     fun defaultScheme(): HistoricalTuningScheme =
