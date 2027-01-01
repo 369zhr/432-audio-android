@@ -26,6 +26,26 @@ internal data class ToneSessionSnapshot(
     val activeHistoricalSchemeId: String
 )
 
+/** A user-owned preset. It is intentionally independent of the currently active law. */
+internal data class ToneProfile(
+    val name: String,
+    val config: ToneConfig
+)
+
+internal object ToneProfileRules {
+    fun normalize(profile: ToneProfile): ToneProfile? {
+        val name = profile.name.trim()
+        if (name.isEmpty()) return null
+        val rawHz = profile.config.huangzhongHz
+        val safeHz = if (rawHz.isFinite()) rawHz.coerceIn(220f, 440f) else 256f
+        val safeConfig = profile.config.copy(
+            huangzhongHz = safeHz,
+            gongIndex = profile.config.gongIndex.coerceIn(0, 11)
+        )
+        return ToneProfile(name, safeConfig)
+    }
+}
+
 internal object ToneSession {
     var config by mutableStateOf(ToneConfig())
         private set
