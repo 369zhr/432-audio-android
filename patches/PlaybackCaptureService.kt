@@ -207,6 +207,11 @@ class PlaybackCaptureService : Service() {
                                     inputFrequencyHz = reading?.dominantFrequencyHz,
                                     inputConfidence = reading?.confidence,
                                     spectrum = reading?.spectrum ?: emptyList(),
+                                    targetPitchName = target.name,
+                                    targetFrequencyHz = target.frequencyHz,
+                                    deviationCents = deviation,
+                                    analysisKind = if (reading == null) AudioAnalysisKind.NONE
+                                        else AudioAnalysisKind.DOMINANT_SPECTRAL_PEAK,
                                     message = when {
                                         reading == null -> "已捕获音频，未检测到稳定频谱峰值"
                                         deviation == null -> "正在分析；当前目标 ${target.name} %.2f Hz".format(target.frequencyHz)
