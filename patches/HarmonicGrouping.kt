@@ -60,7 +60,8 @@ object HarmonicGrouping {
                 else HarmonicComponent(peak.frequencyHz, match.first, match.second, peak.relativeMagnitude)
             }.distinctBy { it.harmonicNumber }.sortedBy { it.harmonicNumber }
 
-            if (components.isEmpty()) continue
+            // One isolated peak cannot establish a harmonic relationship.
+            if (components.size < 2) continue
             // Lower harmonic numbers carry more direct evidence. This discourages
             // arbitrary subharmonic candidates that merely relabel every other partial.
             val partialEvidence = components.sumOf {
