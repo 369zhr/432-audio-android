@@ -18,6 +18,10 @@ internal fun FrequencyGeneratorCard() {
     var hz by remember { mutableFloatStateOf(440f) }
     var playing by remember { mutableStateOf(false) }
     val generator = remember { SineFrequencyGenerator() }
+    var dspPlaying by remember { mutableStateOf(false) }
+    var dspReading by remember { mutableStateOf<Double?>(null) }
+    val dspProbe = remember { TuningDspProbe { dspReading = it } }
+    DisposableEffect(Unit) { onDispose { dspProbe.stop() } }
     DisposableEffect(Unit) { onDispose { generator.stop() } }
     Card {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -56,10 +60,6 @@ internal fun FrequencyGeneratorCard() {
                 OutlinedButton(onClick = { hz = 440f; generator.setFrequency(hz) }) { Text("重置") }
             }
             Text(if (playing) "正在输出原始测试音：%.2f Hz".format(hz) else "发生器已停止")
-            var dspPlaying by remember { mutableStateOf(false) }
-            var dspReading by remember { mutableStateOf<Double?>(null) }
-            val dspProbe = remember { TuningDspProbe { dspReading = it } }
-            DisposableEffect(Unit) { onDispose { dspProbe.stop() } }
             val selectedPitch = ToneSession.currentPitch
             val tuningRatio = ToneSession.audioPitchRatio
             Text("音律 DSP 校准: ${selectedPitch.name} · 目标音 %.2f Hz".format(selectedPitch.frequencyHz))
