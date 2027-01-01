@@ -109,18 +109,20 @@ class ActivationUserService : IActivationService.Stub() {
         return try {
             val active = Runtime.getRuntime().exec(spec.args)
             process = active
-            stdout = CompletableFuture.supplyAsync { readLines(active.inputStream) }
-            stderr = CompletableFuture.supplyAsync { readLines(active.errorStream) }
+            val stdoutFuture = CompletableFuture.supplyAsync { readLines(active.inputStream) }
+            val stderrFuture = CompletableFuture.supplyAsync { readLines(active.errorStream) }
+            stdout = stdoutFuture
+            stderr = stderrFuture
 
             if (!active.waitFor(spec.timeoutSeconds, TimeUnit.SECONDS)) {
                 active.destroyForcibly()
-                stdout?.cancel(true)
-                stderr?.cancel(true)
+                stdoutFuture.cancel(true)
+                stderrFuture.cancel(true)
                 return "命令超时（${spec.timeoutSeconds} 秒）：${spec.args.joinToString(" ")}"
             }
 
-            val out = stdout.get(2, TimeUnit.SECONDS)
-            val err = stderr.get(2, TimeUnit.SECONDS)
+            val out = stdoutFuture.get(2, TimeUnit.SECONDS)
+            val err = stderrFuture.get(2, TimeUnit.SECONDS)
             val selected = if (spec.filters.isEmpty()) out else out.filter { line ->
                 val lower = line.lowercase()
                 spec.filters.any(lower::contains)
