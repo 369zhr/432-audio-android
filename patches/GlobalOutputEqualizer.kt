@@ -57,18 +57,18 @@ object GlobalOutputEqualizer {
             // Some vendor audio HALs expose the effect descriptor but cannot
             // initialize the DynamicsProcessing engine. Try the legacy system EQ
             // as a reduced-capability fallback instead of silently giving up.
+            var legacy: Equalizer? = null
             try {
-                val legacy = Equalizer(0, 0)
+                legacy = Equalizer(0, 0)
                 if (!legacy.hasControl()) {
-                    legacy.release()
                     throw IllegalStateException("传统 Equalizer 没有参数控制权")
                 }
                 val range = legacy.bandLevelRange
                 val bandCount = legacy.numberOfBands.toInt()
                 if (bandCount <= 0 || range.size < 2) {
-                    legacy.release()
                     throw IllegalStateException("系统未提供可用 EQ 频段")
                 }
+                var verifiedBands = 0
                 for (band in 0 until bandCount) {
                     val centerHz = legacy.getCenterFreq(band.toShort()).toDouble() / 1000.0
                     val nearest = EqSettings.GRAPHIC_FREQUENCIES.indices.minByOrNull {
@@ -77,16 +77,24 @@ object GlobalOutputEqualizer {
                     val requestedMb = (normalized.graphicDb[nearest] * 100f).toInt()
                     val level = requestedMb.coerceIn(range[0].toInt(), range[1].toInt()).toShort()
                     legacy.setBandLevel(band.toShort(), level)
+                    val readBack = legacy.getBandLevel(band.toShort())
+                    if (kotlin.math.abs(readBack.toInt() - level.toInt()) > 1) {
+                        throw IllegalStateException(
+                            "第 ${band + 1} 段参数回读不一致：写入 ${level} mB，读回 ${readBack} mB"
+                        )
+                    }
+                    verifiedBands++
                 }
                 val result = legacy.setEnabled(true)
                 if (result != AudioEffect.SUCCESS || !legacy.enabled) {
-                    legacy.release()
                     throw IllegalStateException("传统 Equalizer 启用失败，返回码：$result")
                 }
                 legacyEffect = legacy
                 isEnabled = true
-                "DynamicsProcessing 初始化失败（${primaryError.message ?: primaryError.javaClass.simpleName}）；已回退到系统传统 Equalizer，实际频段数：$bandCount。前级增益和 PEQ 不由此设备级接口执行；是否覆盖全部输出仍需独立回采验证。"
+                "DynamicsProcessing 初始化失败（${primaryError.message ?: primaryError.javaClass.simpleName}）；已回退到系统传统 Equalizer。实例已启用，控制权已取得，参数回读通过 ${verifiedBands}/${bandCount} 段。注意：这只证明 Session 0 EQ 实例接受参数，不证明所有应用/输出都经过它；是否覆盖输出仍需独立回采验证。"
             } catch (fallbackError: Throwable) {
+                try { legacy?.setEnabled(false) } catch (_: Throwable) { }
+                try { legacy?.release() } catch (_: Throwable) { }
                 effect = null
                 legacyEffect = null
                 isEnabled = false
