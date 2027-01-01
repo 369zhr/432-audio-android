@@ -10,12 +10,15 @@ data class SpectralTrack(
     val magnitude: Double,
     val relativeMagnitude: Double,
     val ageFrames: Int,
-    val missedFrames: Int = 0
+    val missedFrames: Int = 0,
+    /** Smoothed frequency movement in Hz per analysis frame; not a physical source identity. */
+    val frequencyVelocityHzPerFrame: Double = 0.0
 )
 
 /**
- * Greedy nearest-frequency tracker. It smooths small frame-to-frame movement and
- * briefly retains a component through gaps. It does not classify notes, harmonics,
+ * Predictive nearest-frequency tracker. It smooths small frame-to-frame movement and
+ * briefly retains a component through gaps. Velocity prediction helps during crossings,
+ * but cannot prove physical source identity. It does not classify notes, harmonics,
  * bell modes, or independent sound sources.
  *
  * One instance belongs to one audio-capture session; do not share across threads.
@@ -38,8 +41,9 @@ class SpectralPeakTracker(
         data class Candidate(val trackIndex: Int, val peakIndex: Int, val distanceCents: Double)
         val candidates = buildList {
             current.forEachIndexed { ti, track ->
+                val predictedHz = (track.frequencyHz + track.frequencyVelocityHzPerFrame * (track.missedFrames + 1)).coerceAtLeast(0.001)
                 valid.forEachIndexed { pi, peak ->
-                    val cents = abs(1200.0 * ln(peak.frequencyHz / track.frequencyHz) / ln(2.0))
+                    val cents = abs(1200.0 * ln(peak.frequencyHz / predictedHz) / ln(2.0))
                     if (cents <= maxDistanceCents) add(Candidate(ti, pi, cents))
                 }
             }
@@ -54,13 +58,17 @@ class SpectralPeakTracker(
             matchedPeaks.add(candidate.peakIndex)
             val old = current[candidate.trackIndex]
             val peak = valid[candidate.peakIndex]
+            val elapsedFrames = old.missedFrames + 1
+            val observedVelocity = (peak.frequencyHz - old.frequencyHz) / elapsedFrames
+            val predictedHz = old.frequencyHz + old.frequencyVelocityHzPerFrame * elapsedFrames
             next += SpectralTrack(
                 id = old.id,
-                frequencyHz = old.frequencyHz * 0.65 + peak.frequencyHz * 0.35,
+                frequencyHz = predictedHz * 0.65 + peak.frequencyHz * 0.35,
                 magnitude = old.magnitude * 0.5 + peak.magnitude * 0.5,
                 relativeMagnitude = old.relativeMagnitude * 0.5 + peak.relativeMagnitude * 0.5,
                 ageFrames = old.ageFrames + 1,
-                missedFrames = 0
+                missedFrames = 0,
+                frequencyVelocityHzPerFrame = old.frequencyVelocityHzPerFrame * 0.5 + observedVelocity * 0.5
             )
         }
 
