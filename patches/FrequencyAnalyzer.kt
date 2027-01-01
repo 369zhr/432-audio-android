@@ -19,13 +19,21 @@ data class SpectralPeak(
     val relativeMagnitude: Double
 )
 
+data class FundamentalEstimate(
+    val frequencyHz: Double,
+    /** 1 - selected YIN CMNDF value; a periodicity score, not a probability. */
+    val periodicityConfidence: Double
+)
+
 data class FrequencyReading(
     val dominantFrequencyHz: Double,
     val peakMagnitude: Double,
     val confidence: Double,
     val spectrum: List<Float>,
     /** Strong local spectral components. Harmonics and independent notes are not yet separated. */
-    val spectralPeaks: List<SpectralPeak> = emptyList()
+    val spectralPeaks: List<SpectralPeak> = emptyList(),
+    /** Experimental single-source waveform-period estimate; null when not reliable. */
+    val fundamentalEstimate: FundamentalEstimate? = null
 )
 
 /**
@@ -174,7 +182,15 @@ object FrequencyAnalyzer {
         minHz: Double = 55.0,
         maxHz: Double = 1200.0,
         threshold: Double = 0.18
-    ): Double? {
+    ): Double? = estimateMonophonicFundamentalWithConfidence(pcm, sampleRate, minHz, maxHz, threshold)?.frequencyHz
+
+    fun estimateMonophonicFundamentalWithConfidence(
+        pcm: ShortArray,
+        sampleRate: Int,
+        minHz: Double = 55.0,
+        maxHz: Double = 1200.0,
+        threshold: Double = 0.18
+    ): FundamentalEstimate? {
         if (sampleRate <= 0 || minHz <= 0.0 || maxHz <= minHz ||
             threshold <= 0.0 || threshold >= 1.0 || pcm.size < 1024) return null
 
@@ -260,7 +276,9 @@ object FrequencyAnalyzer {
         } else 0.0
         val refinedTau = selectedTau + offset
         if (refinedTau <= 0.0) return null
-        return sampleRate.toDouble() / refinedTau
+        val refinedFrequency = sampleRate.toDouble() / refinedTau
+        val periodicityConfidence = (1.0 - center).coerceIn(0.0, 1.0)
+        return FundamentalEstimate(refinedFrequency, periodicityConfidence)
     }
 
     private fun fft(real: DoubleArray, imag: DoubleArray) {
