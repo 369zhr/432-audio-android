@@ -169,16 +169,18 @@ object FrequencyAnalyzer {
             normalized[tau] = if (running > 1e-20) difference[tau] * tau / running else 1.0
         }
 
-        // Select the first sufficiently deep local minimum, avoiding a later octave error.
+        // Select the deepest local periodicity minimum, rather than the first one.
+        // A strong second harmonic can create an earlier half-period dip; choosing the
+        // clearest full-period minimum helps avoid that common octave error.
         var selectedTau = -1
-        var tau = minTau
-        while (tau <= maxTau) {
-            if (normalized[tau] < threshold) {
-                while (tau < maxTau && normalized[tau + 1] < normalized[tau]) tau++
-                selectedTau = tau
-                break
+        var bestValue = threshold
+        for (candidate in minTau..maxTau) {
+            val isLocalMinimum = candidate == maxTau ||
+                normalized[candidate] <= normalized[candidate + 1]
+            if (isLocalMinimum && normalized[candidate] < bestValue) {
+                selectedTau = candidate
+                bestValue = normalized[candidate]
             }
-            tau++
         }
         if (selectedTau < 0) return null
 
