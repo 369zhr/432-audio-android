@@ -186,6 +186,7 @@ class PlaybackCaptureService : Service() {
 
         captureJob = scope.launch {
             val frame = ShortArray(4096)
+            val peakTracker = SpectralPeakTracker()
             var terminalMessage = "音频采集已结束"
             try {
                 while (generation.get() == session && !stopping.get() &&
@@ -197,6 +198,7 @@ class PlaybackCaptureService : Service() {
                         // Read the same shared target used by the Five-tone / Twelve-lü UI.
                         // This compares the captured strongest spectral peak, not a guaranteed fundamental.
                         val target = ToneSession.audioTargetPitch
+                        val trackedPeaks = peakTracker.update(reading?.spectralPeaks ?: emptyList())
                         val deviation = reading?.let {
                             TuningEngine.deviationCents(it.dominantFrequencyHz, target.frequencyHz)
                         }
@@ -208,6 +210,7 @@ class PlaybackCaptureService : Service() {
                                     inputConfidence = reading?.confidence,
                                     spectrum = reading?.spectrum ?: emptyList(),
                                     spectralPeaks = reading?.spectralPeaks ?: emptyList(),
+                                    spectralTracks = trackedPeaks,
                                     targetPitchName = target.name,
                                     targetFrequencyHz = target.frequencyHz,
                                     deviationCents = deviation,
