@@ -191,6 +191,15 @@ jobs:
                           )
                       }
                   }
+                  if (monitor.spectralTracks.isNotEmpty()) {
+                      Text("连续追踪成分（短时谱线身份）", style = MaterialTheme.typography.labelMedium)
+                      monitor.spectralTracks.take(6).forEach { track ->
+                          Text(
+                              "#${track.id} · %.2f Hz · 持续帧 ${track.ageFrames}${if (track.missedFrames > 0) " · 暂失 ${track.missedFrames} 帧" else ""}".format(track.frequencyHz),
+                              style = MaterialTheme.typography.bodySmall
+                          )
+                      }
+                  }
                   Text(monitor.message, style = MaterialTheme.typography.bodySmall)''',
               1
           )
