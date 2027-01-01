@@ -12,7 +12,9 @@ data class SpectralTrack(
     val ageFrames: Int,
     val missedFrames: Int = 0,
     /** Smoothed frequency movement in Hz per analysis frame; not a physical source identity. */
-    val frequencyVelocityHzPerFrame: Double = 0.0
+    val frequencyVelocityHzPerFrame: Double = 0.0,
+    /** Last measured frequency, kept separate from the smoothed display frequency. */
+    val lastObservedFrequencyHz: Double = frequencyHz
 )
 
 /**
@@ -41,7 +43,7 @@ class SpectralPeakTracker(
         data class Candidate(val trackIndex: Int, val peakIndex: Int, val distanceCents: Double)
         val candidates = buildList {
             current.forEachIndexed { ti, track ->
-                val predictedHz = (track.frequencyHz + track.frequencyVelocityHzPerFrame * (track.missedFrames + 1)).coerceAtLeast(0.001)
+                val predictedHz = (track.lastObservedFrequencyHz + track.frequencyVelocityHzPerFrame * (track.missedFrames + 1)).coerceAtLeast(0.001)
                 valid.forEachIndexed { pi, peak ->
                     val cents = abs(1200.0 * ln(peak.frequencyHz / predictedHz) / ln(2.0))
                     if (cents <= maxDistanceCents) add(Candidate(ti, pi, cents))
@@ -59,8 +61,8 @@ class SpectralPeakTracker(
             val old = current[candidate.trackIndex]
             val peak = valid[candidate.peakIndex]
             val elapsedFrames = old.missedFrames + 1
-            val observedVelocity = (peak.frequencyHz - old.frequencyHz) / elapsedFrames
-            val predictedHz = old.frequencyHz + old.frequencyVelocityHzPerFrame * elapsedFrames
+            val observedVelocity = (peak.frequencyHz - old.lastObservedFrequencyHz) / elapsedFrames
+            val predictedHz = old.lastObservedFrequencyHz + old.frequencyVelocityHzPerFrame * elapsedFrames
             next += SpectralTrack(
                 id = old.id,
                 frequencyHz = predictedHz * 0.65 + peak.frequencyHz * 0.35,
@@ -68,7 +70,8 @@ class SpectralPeakTracker(
                 relativeMagnitude = old.relativeMagnitude * 0.5 + peak.relativeMagnitude * 0.5,
                 ageFrames = old.ageFrames + 1,
                 missedFrames = 0,
-                frequencyVelocityHzPerFrame = old.frequencyVelocityHzPerFrame * 0.5 + observedVelocity * 0.5
+                frequencyVelocityHzPerFrame = observedVelocity,
+                lastObservedFrequencyHz = peak.frequencyHz
             )
         }
 
