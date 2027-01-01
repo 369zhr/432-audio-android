@@ -31,7 +31,7 @@ class ActivationUserService : IActivationService.Stub() {
         val args: Array<String>,
         val filters: List<String> = emptyList(),
         val maxLines: Int = 60,
-        val timeoutSeconds: Long = 8
+        val timeoutSeconds: Long = 4
     )
 
     /** Read-only inspection of the live audio framework and vendor effect registration. */
@@ -54,48 +54,40 @@ class ActivationUserService : IActivationService.Stub() {
         """.trimIndent()
 
         val commands = listOf(
-            CommandSpec("进程身份", arrayOf("id"), maxLines = 4),
-            CommandSpec("Android 版本", arrayOf("getprop", "ro.build.version.sdk"), maxLines = 4),
-            CommandSpec("设备代号", arrayOf("getprop", "ro.product.device"), maxLines = 4),
-            CommandSpec("平台标识", arrayOf("getprop", "ro.board.platform"), maxLines = 4),
-            CommandSpec("系统构建指纹", arrayOf("getprop", "ro.build.fingerprint"), maxLines = 4),
             CommandSpec(
-                "音频相关系统服务",
-                arrayOf("sh", "-c", "service list 2>/dev/null; dumpsys -l 2>/dev/null"),
-                listOf("audio", "effect", "flinger", "sound"),
-                maxLines = 80
-            ),
-            CommandSpec(
-                "音效配置文件位置",
+                "系统构建信息",
                 arrayOf(
                     "sh", "-c",
-                    "find /vendor/etc /odm/etc /system/etc -type f \\( -name 'audio_effects.xml' -o -name 'audio_effects_config.xml' -o -name 'audio_effects*.xml' \\) 2>/dev/null"
+                    "echo SDK=\$(getprop ro.build.version.sdk); echo PLATFORM=\$(getprop ro.board.platform); echo DEVICE=\$(getprop ro.product.device); echo FINGERPRINT=\$(getprop ro.build.fingerprint)"
                 ),
-                maxLines = 40
+                maxLines = 8
             ),
             CommandSpec(
-                "音效配置注册内容",
-                arrayOf("sh", "-c", configScript),
-                maxLines = 140
+                "音效配置及注册信息",
+                arrayOf(
+                    "sh", "-c",
+                    "for root in /vendor/etc /odm/etc /system/etc; do [ -d \"\$root\" ] || continue; find \"\$root\" -type f \\( -name 'audio_effects.xml' -o -name 'audio_effects_config.xml' -o -name 'audio_effects*.xml' \\) 2>/dev/null; done | while IFS= read -r f; do echo \"=== \$f\"; grep -niE 'libraries|library|effects|effect|uuid|postprocess|stream|apply|path' \"\$f\" 2>/dev/null | head -n 80; done"
+                ),
+                maxLines = 100
             ),
             CommandSpec(
                 "厂商音效库",
                 arrayOf("sh", "-c", "ls -la /vendor/lib64/soundfx /vendor/lib/soundfx 2>&1"),
-                maxLines = 80
+                maxLines = 60
             ),
             CommandSpec(
                 "AudioFlinger 实时状态",
                 arrayOf("dumpsys", "media.audio_flinger"),
                 audioKeywords,
-                maxLines = 90,
-                timeoutSeconds = 10
+                maxLines = 80,
+                timeoutSeconds = 6
             ),
             CommandSpec(
                 "AudioPolicy 实时状态",
                 arrayOf("dumpsys", "media.audio_policy"),
                 audioKeywords,
-                maxLines = 90,
-                timeoutSeconds = 10
+                maxLines = 80,
+                timeoutSeconds = 6
             )
         )
 
