@@ -6,11 +6,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import kotlin.math.ln
 
 @Composable
 internal fun EqualizerLaboratoryCard() {
-    var settings by remember { mutableStateOf(AudioDspSettings.current) }
+    val context = LocalContext.current
+    var settings by remember(context) { mutableStateOf(AudioDspSettings.load(context)) }
     var peqExpanded by remember { mutableStateOf(false) }
     var globalEnabled by remember { mutableStateOf(false) }
     var globalStatus by remember { mutableStateOf("设备级输出均衡器尚未启用") }
@@ -18,6 +20,7 @@ internal fun EqualizerLaboratoryCard() {
     fun apply(next: EqSettings, updateDevice: Boolean = true) {
         settings = next.normalized()
         AudioDspSettings.update(settings)
+        AudioDspSettings.save(context, settings)
         if (globalEnabled && updateDevice) {
             globalStatus = GlobalOutputEqualizer.enable(settings)
             globalEnabled = GlobalOutputEqualizer.isEnabled
@@ -35,6 +38,13 @@ internal fun EqualizerLaboratoryCard() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("均衡器总开关", modifier = Modifier.weight(1f))
+                Switch(
+                    checked = settings.enabled,
+                    onCheckedChange = { apply(settings.copy(enabled = it)) }
+                )
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("前级增益", modifier = Modifier.weight(1f))
                 Text("%+.1f dB".format(settings.preampDb))
