@@ -97,4 +97,47 @@ class TraditionalToneEngineTest {
         assertEquals(LawMode.SANFEN, LawMode.valueOf("SANFEN"))
         assertEquals(LawMode.EQUAL, LawMode.valueOf("EQUAL"))
     }
+
+    @Test fun rotatedPentatonicUsesTheSelectedTwelveLuPitchClasses() {
+        val steps = listOf(0, 2, 4, 7, 9)
+        for (law in listOf(LawMode.SANFEN, LawMode.EQUAL)) {
+            val lawRatios = TuningEngine.ratios(law)
+            for (gong in 0..11) {
+                val config = ToneConfig(law, 256f, gong)
+                val actual = TuningEngine.pentatonic(config)
+                assertEquals(5, actual.size)
+                steps.forEachIndexed { degree, offset ->
+                    val absoluteStep = gong + offset
+                    val expected = 256.0 * lawRatios[absoluteStep % 12] *
+                        2.0.pow((absoluteStep / 12).toDouble())
+                    assertEquals(
+                        "law=$law gong=$gong degree=$degree",
+                        expected,
+                        actual[degree].frequencyHz,
+                        1e-4
+                    )
+                }
+            }
+        }
+    }
+
+    @Test fun generationOrderReusesTheRotatedPentatonicPitchValues() {
+        val expectedNames = listOf("宫", "徵", "商", "羽", "角")
+        for (law in listOf(LawMode.SANFEN, LawMode.EQUAL)) {
+            for (gong in 0..11) {
+                val config = ToneConfig(law, 256f, gong)
+                val scale = TuningEngine.pentatonic(config)
+                val generation = TuningEngine.generationOrder(config)
+                assertEquals(expectedNames, generation.map { it.name })
+                val expectedFrequencies = listOf(
+                    scale[0].frequencyHz, scale[3].frequencyHz, scale[1].frequencyHz,
+                    scale[4].frequencyHz, scale[2].frequencyHz
+                )
+                generation.zip(expectedFrequencies).forEach { (actual, expected) ->
+                    assertEquals(expected, actual.frequencyHz, 1e-9)
+                }
+            }
+        }
+    }
+
 }
