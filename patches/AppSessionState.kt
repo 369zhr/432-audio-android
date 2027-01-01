@@ -97,6 +97,10 @@ internal object ToneSession {
     val audioTargetPitch: TuningPitch
         get() = TuningEngine.selectedPitch(publishedSnapshot)
 
+    /** Selected-note temperament correction for calibration DSP; not full polyphonic retuning. */
+    val audioPitchRatio: Double
+        get() = TuningEngine.selectedNoteTemperamentRatio(publishedSnapshot)
+
     private fun publishSnapshot() { publishedSnapshot = snapshot() }
 
     private fun rememberUndo(snapshot: ToneSessionSnapshot) {
