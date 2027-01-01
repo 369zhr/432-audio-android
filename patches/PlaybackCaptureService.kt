@@ -187,6 +187,8 @@ class PlaybackCaptureService : Service() {
         captureJob = scope.launch {
             val frame = ShortArray(4096)
             val peakTracker = SpectralPeakTracker()
+            var frameIndex = 0
+            var latestFundamental: FundamentalEstimate? = null
             var terminalMessage = "音频采集已结束"
             try {
                 while (generation.get() == session && !stopping.get() &&
@@ -195,6 +197,12 @@ class PlaybackCaptureService : Service() {
                     if (count > 0) {
                         val pcm = if (count == frame.size) frame.copyOf() else frame.copyOf(count)
                         val reading = FrequencyAnalyzer.dominantFrequency(pcm, sampleRate)
+                        // YIN is substantially more expensive than FFT. Run it once per three
+                        // capture frames and retain the last estimate between updates.
+                        frameIndex++
+                        if (frameIndex % 3 == 1) {
+                            latestFundamental = FrequencyAnalyzer.estimateMonophonicFundamentalWithConfidence(pcm, sampleRate)
+                        }
                         // Read the same shared target used by the Five-tone / Twelve-lü UI.
                         // This compares the captured strongest spectral peak, not a guaranteed fundamental.
                         val target = ToneSession.audioTargetPitch
@@ -208,6 +216,8 @@ class PlaybackCaptureService : Service() {
                                     running = true,
                                     inputFrequencyHz = reading?.dominantFrequencyHz,
                                     inputConfidence = reading?.confidence,
+                                    fundamentalFrequencyHz = latestFundamental?.frequencyHz,
+                                    periodicityConfidence = latestFundamental?.periodicityConfidence,
                                     spectrum = reading?.spectrum ?: emptyList(),
                                     spectralPeaks = reading?.spectralPeaks ?: emptyList(),
                                     spectralTracks = trackedPeaks,
@@ -215,6 +225,7 @@ class PlaybackCaptureService : Service() {
                                     targetFrequencyHz = target.frequencyHz,
                                     deviationCents = deviation,
                                     analysisKind = if (reading == null) AudioAnalysisKind.NONE
+                                        else if (latestFundamental != null) AudioAnalysisKind.MONOPHONIC_FUNDAMENTAL
                                         else AudioAnalysisKind.DOMINANT_SPECTRAL_PEAK,
                                     message = when {
                                         reading == null -> "已捕获音频，未检测到稳定频谱峰值"
