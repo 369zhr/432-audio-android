@@ -194,6 +194,12 @@ class PlaybackCaptureService : Service() {
                     if (count > 0) {
                         val pcm = if (count == frame.size) frame.copyOf() else frame.copyOf(count)
                         val reading = FrequencyAnalyzer.dominantFrequency(pcm, sampleRate)
+                        // Read the same shared target used by the Five-tone / Twelve-lü UI.
+                        // This compares the captured strongest spectral peak, not a guaranteed fundamental.
+                        val target = ToneSession.currentPitch
+                        val deviation = reading?.let {
+                            TuningEngine.deviationCents(it.dominantFrequencyHz, target.frequencyHz)
+                        }
                         if (generation.get() == session && !stopping.get()) {
                             publishMonitorState(
                                 AudioMonitorSnapshot(
@@ -201,8 +207,12 @@ class PlaybackCaptureService : Service() {
                                     inputFrequencyHz = reading?.dominantFrequencyHz,
                                     inputConfidence = reading?.confidence,
                                     spectrum = reading?.spectrum ?: emptyList(),
-                                    message = if (reading == null) "已捕获音频，未检测到稳定频谱峰值"
-                                              else "正在实时分析输入音频"
+                                    message = when {
+                                        reading == null -> "已捕获音频，未检测到稳定频谱峰值"
+                                        deviation == null -> "正在分析；当前目标 ${target.name} %.2f Hz".format(target.frequencyHz)
+                                        else -> "主峰 %.2f Hz · 当前目标 %s %.2f Hz · 偏差 %+.1f 音分（主峰对照）"
+                                            .format(reading.dominantFrequencyHz, target.name, target.frequencyHz, deviation)
+                                    }
                                 ), session
                             )
                         }
