@@ -346,10 +346,10 @@ class TraditionalToneEngineTest {
 
     @Test fun selectedPitchMappingChangesWithLawAnchorAndGongSelection() {
         val base = ToneConfig(LawMode.SANFEN, 256f, 0)
-        val state = ToneSessionSnapshot(base, 0, 0, PitchSelectionKind.FIVE_TONE,
+        val state = ToneSessionSnapshot(base, 2, 0, PitchSelectionKind.FIVE_TONE,
             HistoricalTuningCatalog.DEFAULT_SCHEME_ID)
         val baseline = 440.0 * TuningEngine.selectedPitchToA4Ratio(state)
-        assertEquals(256.0, baseline, 1e-6)
+        assertEquals(324.0, baseline, 1e-6)
         assertTrue(baseline != 440.0 * TuningEngine.selectedPitchToA4Ratio(
             state.copy(config = base.copy(law = LawMode.EQUAL))))
         assertTrue(baseline != 440.0 * TuningEngine.selectedPitchToA4Ratio(
@@ -363,8 +363,9 @@ class TraditionalToneEngineTest {
             ToneConfig(LawMode.SANFEN, 256f, 4), 3, 8,
             PitchSelectionKind.FIVE_TONE, HistoricalTuningCatalog.DEFAULT_SCHEME_ID
         )
+        val expectedRatio = TuningEngine.selectedPitch(state).frequencyHz / 440.0
         assertEquals(
-            TuningEngine.selectedPitchToA4Ratio(state),
+            expectedRatio,
             TuningEngine.selectedPitchToA4Ratio(state),
             1e-12
         )
