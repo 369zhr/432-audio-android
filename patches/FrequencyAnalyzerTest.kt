@@ -175,4 +175,29 @@ class FrequencyAnalyzerTest {
         assertTrue(changed.any { it.id !in first.map { old -> old.id } })
     }
 
+
+    @Test fun spectralTrackerUsesFrequencyTrendToPreserveTracksAcrossCrossing() {
+        val tracker = SpectralPeakTracker(maxDistanceCents = 180.0)
+        val first = tracker.update(listOf(
+            SpectralPeak(200.0, 100.0, 1.0),
+            SpectralPeak(220.0, 90.0, 0.9)
+        ))
+        val risingId = first.minBy { it.frequencyHz }.id
+        val fallingId = first.maxBy { it.frequencyHz }.id
+
+        tracker.update(listOf(
+            SpectralPeak(210.0, 100.0, 1.0),
+            SpectralPeak(210.0, 90.0, 0.9)
+        ))
+        val crossed = tracker.update(listOf(
+            SpectralPeak(220.0, 100.0, 1.0),
+            SpectralPeak(200.0, 90.0, 0.9)
+        ))
+
+        assertTrue("Rising track should follow the rising frequency", crossed
+            .single { it.id == risingId }.frequencyHz > 210.0)
+        assertTrue("Falling track should follow the falling frequency", crossed
+            .single { it.id == fallingId }.frequencyHz < 210.0)
+    }
+
 }
