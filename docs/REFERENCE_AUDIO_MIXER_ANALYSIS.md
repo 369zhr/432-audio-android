@@ -74,6 +74,32 @@ WirelessReader 组件包含对 /system/bin/dumpsys media.audio_flinger 的读取
 
 若以上条件都不成立，普通应用的 AudioPlaybackCapture + AudioTrack 重放只能作为受限捕获/回放方案，不能冒称无缝全局处理。
 
+
+## 3.1 AOSP 对 Session 0 的真实边界（源码核对）
+
+本节依据 AOSP AudioEffect / AudioFlinger 源码与官方音效文档核对，不能代替 Redmi K70 的运行时实测：
+
+- `AudioEffect` 的 session ID 0 表示关联到输出混音（output mix），不是“无条件覆盖 Android 上所有声音”的承诺。
+- AudioFlinger 的 `EffectChain` 会把 session 0 链放在具体 PlaybackThread 上处理；同一输出线程可以存在不同 session 的效果链。
+- AOSP 的创建路径明确拒绝把 session 0 效果挂到非 MIXER 类型线程（例如 direct output / duplicating thread）。因此直通、部分 offload 或其他特殊输出路径可能绕过该效果链。
+- Android `AudioEffect` Java 文档将使用 session 0 把插入式效果附加到全局输出混音标记为 deprecated。它仍可能在特定厂商实现上工作，但不应作为稳定、跨设备的系统级 DSP 合约。
+- Android 11 起的 device effect 是另一条架构路径：效果必须由厂商库实现并登记在 `audio_effects.xml`，还要求 HAL/设备路由支持；创建设备效果的构造器属于 `@SystemApi`，并受系统权限保护。普通 APK 不能仅凭一个自带 JNI 库就把 SoundTouch 注册成设备效果。
+- AOSP 标准公开效果列表包含 EQ、DynamicsProcessing、BassBoost、Virtualizer 等常见类型；不能从“支持 AudioEffect”推导出存在通用 PitchShift 类型。必须在设备注册表中找到具体实现 UUID，并进一步确认参数契约和可创建权限。
+
+因此，参考调音台在 Redmi K70 上能够改变大多数应用的 EQ，是有价值的真机证据；但其覆盖范围很可能依赖设备当前的输出线程与路由。它不能证明同一条路径能接入任意自定义音高 DSP，也不能证明 direct/offload/蓝牙等每种路径都覆盖。
+
+## 3.2 当前项目的诊断证据分级
+
+诊断界面和报告必须将下列项目分开记录，不得合并成一个“全局生效”状态：
+
+1. **注册发现**：从厂商/系统配置读取 effect name、implementation UUID、type UUID、library path、flags；配置文件可读不等于库已成功加载。
+2. **实例创建**：创建具体 UUID/type 后取得 init status 与 effect ID；创建成功不等于取得控制权。
+3. **控制与启用**：单独记录 hasControl、setEnabled 返回值、getEnabled 回读；控制权和 enabled 也不证明目标输出线程正在调用该效果。
+4. **实际挂载**：从 AudioFlinger 输出线程/EffectChain 诊断中确认 session ID、output handle、thread type、effect chain 与 active track 的关系；仅有 PlaybackCallback 不够。
+5. **信号路径验证**：用独立回采/外部测量比较处理前后测试信号。应用内 SoundTouch 输出缓冲区的 FFT 只证明本应用 DSP 的 PCM 结果，不是扬声器回采，更不是其他应用的处理证据。
+
+特别注意：配置中的 implementation UUID 与 effect type UUID 不是同一个概念。实例创建时必须选择正确的实现或类型；不可把 SoundTouch 自身的库标识、随机 UUID 或某个 EQ 的 UUID 冒充 PitchShift UUID。
+
 ## 4. 下一步实施顺序
 
 1. 把现有诊断报告升级为结构化能力清单：效果 UUID、名称、实现者、连接模式、可创建性、控制权、实际 session ID、回读状态。
