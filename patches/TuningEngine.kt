@@ -129,6 +129,14 @@ internal object TuningEngine {
                 snapshot.selectedToneIndex else snapshot.selectedLyuIndex
         )
 
+    /**
+     * Maps a 440 Hz calibration reference to the currently selected five-tone or
+     * twelve-lü pitch. This is a single-target transposition, not polyphonic
+     * non-equal-temperament rendering.
+     */
+    fun selectedPitchToA4Ratio(snapshot: ToneSessionSnapshot): Double =
+        selectedPitch(snapshot).frequencyHz / 440.0
+
     /** Signed pitch distance from the active target; positive means the observed peak is sharp. */
     fun deviationCents(observedHz: Double, targetHz: Double): Double? {
         if (!observedHz.isFinite() || !targetHz.isFinite() || observedHz <= 0.0 || targetHz <= 0.0) return null

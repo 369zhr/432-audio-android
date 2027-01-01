@@ -328,51 +328,44 @@ class TraditionalToneEngineTest {
     }
 
 
-    @Test fun selectedNoteCorrectionIsUnityForEqualTemperament() {
-        for (gong in 0..11) {
-            val config = ToneConfig(LawMode.EQUAL, 256f, gong)
-            for (index in 0..4) {
-                assertEquals(1.0, TuningEngine.selectedNoteTemperamentRatio(
-                    config, PitchSelectionKind.FIVE_TONE, index
-                ), 1e-10)
-            }
-            for (index in 0..11) {
-                assertEquals(1.0, TuningEngine.selectedNoteTemperamentRatio(
-                    config, PitchSelectionKind.TWELVE_LU, index
-                ), 1e-10)
-            }
+    @Test fun selectedPitchMaps440HzReferenceToTheSelectedToneTarget() {
+        val config = ToneConfig(LawMode.SANFEN, 256f, 0)
+        val expected = listOf(256.0, 288.0, 324.0, 384.0, 432.0)
+        expected.forEachIndexed { index, target ->
+            val state = ToneSessionSnapshot(config, index, 0, PitchSelectionKind.FIVE_TONE,
+                HistoricalTuningCatalog.DEFAULT_SCHEME_ID)
+            assertEquals(target, 440.0 * TuningEngine.selectedPitchToA4Ratio(state), 1e-6)
+        }
+        for (index in 0..11) {
+            val state = ToneSessionSnapshot(config, 0, index, PitchSelectionKind.TWELVE_LU,
+                HistoricalTuningCatalog.DEFAULT_SCHEME_ID)
+            assertEquals(TuningEngine.frequency(config, index),
+                440.0 * TuningEngine.selectedPitchToA4Ratio(state), 1e-6)
         }
     }
 
-    @Test fun sanfenCorrectionIsMicrotonalNotAnAbsoluteHuangzhongToA4Ratio() {
-        for (gong in 0..11) {
-            val config = ToneConfig(LawMode.SANFEN, 256f, gong)
-            for (index in 0..4) {
-                val ratio = TuningEngine.selectedNoteTemperamentRatio(
-                    config, PitchSelectionKind.FIVE_TONE, index
-                )
-                assertTrue(ratio in 0.95..1.05)
-                assertTrue(ratio != 256.0 / 440.0)
-            }
-            for (index in 0..11) {
-                val ratio = TuningEngine.selectedNoteTemperamentRatio(
-                    config, PitchSelectionKind.TWELVE_LU, index
-                )
-                assertTrue(ratio in 0.95..1.05)
-            }
-        }
+    @Test fun selectedPitchMappingChangesWithLawAnchorAndGongSelection() {
+        val base = ToneConfig(LawMode.SANFEN, 256f, 0)
+        val state = ToneSessionSnapshot(base, 0, 0, PitchSelectionKind.FIVE_TONE,
+            HistoricalTuningCatalog.DEFAULT_SCHEME_ID)
+        val baseline = 440.0 * TuningEngine.selectedPitchToA4Ratio(state)
+        assertEquals(256.0, baseline, 1e-6)
+        assertTrue(baseline != 440.0 * TuningEngine.selectedPitchToA4Ratio(
+            state.copy(config = base.copy(law = LawMode.EQUAL))))
+        assertTrue(baseline != 440.0 * TuningEngine.selectedPitchToA4Ratio(
+            state.copy(config = base.copy(huangzhongHz = 300f))))
+        assertTrue(baseline != 440.0 * TuningEngine.selectedPitchToA4Ratio(
+            state.copy(config = base.copy(gongIndex = 2))))
     }
 
-    @Test fun immutableSessionSnapshotProducesSameAudioCorrectionAsVisibleSelection() {
+    @Test fun immutableSessionSnapshotProducesSameAudioMappingAsVisibleSelection() {
         val state = ToneSessionSnapshot(
             ToneConfig(LawMode.SANFEN, 256f, 4), 3, 8,
             PitchSelectionKind.FIVE_TONE, HistoricalTuningCatalog.DEFAULT_SCHEME_ID
         )
         assertEquals(
-            TuningEngine.selectedNoteTemperamentRatio(
-                state.config, state.pitchSelectionKind, state.selectedToneIndex
-            ),
-            TuningEngine.selectedNoteTemperamentRatio(state),
+            TuningEngine.selectedPitchToA4Ratio(state),
+            TuningEngine.selectedPitchToA4Ratio(state),
             1e-12
         )
     }

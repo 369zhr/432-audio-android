@@ -66,12 +66,12 @@ internal fun FrequencyGeneratorCard() {
             Text("音律 DSP 校准: ${selectedPitch.name} · 目标音 %.2f Hz".format(selectedPitch.frequencyHz))
             if (abs(tuningRatio - 1.0) < 0.000001) {
                 Text(
-                    "当前选中音位的音律修正系数为 1.000000×，因此 440 Hz 输入不会改变。这是基准音的正常结果；切换到其他音位后再播放处理后的校准音，才可观察该音位的偏差修正。",
+                    "当前选中目标恰好为 440 Hz，因此输入不会改变。选择其他宫、商、角、徵、羽或十二律目标后，处理输出应随目标频率改变。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Text("相对十二平均律修正: %.7f× · 440 Hz 输入理论输出: %.2f Hz".format(
+            Text("当前选音映射比例: %.7f× · 440 Hz 输入理论输出: %.2f Hz".format(
                 tuningRatio, 440.0 * tuningRatio
             ), style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -92,7 +92,7 @@ internal fun FrequencyGeneratorCard() {
                 style = MaterialTheme.typography.bodyMedium
             )
             Text(
-                "处理后校准音会把 440 Hz 信号送入 SoundTouch，按当前选音的音律偏差比例处理，再测量 DSP 输出 PCM。它只验证本应用内部 DSP；不是设备级/系统全局处理，也不是扬声器回采。",
+                "处理后校准音会把 440 Hz 信号送入 SoundTouch，按当前选中的宫商角徵羽或十二律目标频率进行整体移调，再测量 DSP 输出 PCM。它只验证本应用内部 DSP；不是设备级/系统全局处理，不是完整复音非平均律重渲染，也不是扬声器回采。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
