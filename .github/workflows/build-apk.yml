@@ -79,6 +79,7 @@ jobs:
           cp patches/HarmonicGroupingTest.kt source/app/src/test/java/com/example/audi432/HarmonicGroupingTest.kt
           cp patches/WirelessDebuggingGuide.kt source/app/src/main/java/com/example/audi432/WirelessDebuggingGuide.kt
           cp patches/ShizukuActivation.kt source/app/src/main/java/com/example/audi432/ShizukuActivation.kt
+          cp patches/GlobalAudioEffectInventory.kt source/app/src/main/java/com/example/audi432/GlobalAudioEffectInventory.kt
           cp patches/ArchiveDesignSystem.kt source/app/src/main/java/com/example/audi432/ArchiveDesignSystem.kt
           python3 - <<'PY'
           from pathlib import Path
