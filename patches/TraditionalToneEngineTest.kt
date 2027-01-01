@@ -100,6 +100,29 @@ class TraditionalToneEngineTest {
         assertEquals(ToneConfig(LawMode.SANFEN, 300f, 4), sanfen)
     }
 
+    @Test fun activatingHistoricalSchemePreservesSelectedPitchKindAndBothIndices() {
+        val fiveTone = ToneSessionSnapshot(
+            ToneConfig(LawMode.SANFEN, 432f, 7), 4, 9,
+            PitchSelectionKind.FIVE_TONE, HistoricalTuningCatalog.DEFAULT_SCHEME_ID
+        )
+        val equalFiveTone = ToneSessionRules.stateForHistoricalScheme(fiveTone, "zhu_zaiyu_equal_temperament")
+        assertEquals(4, equalFiveTone?.selectedToneIndex)
+        assertEquals(9, equalFiveTone?.selectedLyuIndex)
+        assertEquals(PitchSelectionKind.FIVE_TONE, equalFiveTone?.pitchSelectionKind)
+        assertEquals(LawMode.EQUAL, equalFiveTone?.config?.law)
+        assertEquals(432f, equalFiveTone?.config?.huangzhongHz)
+        assertEquals(7, equalFiveTone?.config?.gongIndex)
+
+        val twelveLu = fiveTone.copy(selectedToneIndex = 2, selectedLyuIndex = 10,
+            pitchSelectionKind = PitchSelectionKind.TWELVE_LU)
+        val sanfenTwelveLu = ToneSessionRules.stateForHistoricalScheme(
+            twelveLu, HistoricalTuningCatalog.DEFAULT_SCHEME_ID)
+        assertEquals(2, sanfenTwelveLu?.selectedToneIndex)
+        assertEquals(10, sanfenTwelveLu?.selectedLyuIndex)
+        assertEquals(PitchSelectionKind.TWELVE_LU, sanfenTwelveLu?.pitchSelectionKind)
+        assertEquals(LawMode.SANFEN, sanfenTwelveLu?.config?.law)
+    }
+
     @Test fun nonExecutableHistoricalSchemeCannotChangeTheCalculationConfiguration() {
         val current = ToneConfig(LawMode.EQUAL, 432f, 7)
         assertNull(ToneSessionRules.configForHistoricalScheme(current, "jing_fang_sixty_lu"))
