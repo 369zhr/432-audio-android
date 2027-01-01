@@ -231,7 +231,9 @@ private class TuningDspProbe(private val onReading: (Double?) -> Unit) {
                         phase += increment
                         if (phase >= 2.0 * PI) phase -= 2.0 * PI
                     }
-                    dsp.setPitchRatio(ToneSession.audioPitchRatio.coerceIn(0.5, 2.0))
+                    // Bind the DSP ratio to one immutable selection snapshot per PCM block.
+                    val target = ToneSession.audioTuningTarget
+                    dsp.setPitchRatio(target.pitchRatio.coerceIn(0.5, 2.0))
                     val output = dsp.process(input)
                     if (output.size >= 8192) {
                         val reading = FrequencyAnalyzer.dominantFrequency(output, rate, 100.0, 1000.0)?.dominantFrequencyHz
