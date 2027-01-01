@@ -157,4 +157,43 @@ class TraditionalToneEngineTest {
         }
     }
 
+
+    @Test fun selectedPitchAlwaysMatchesTheCorrespondingVisibleToneOrLuForEveryRotation() {
+        for (law in listOf(LawMode.SANFEN, LawMode.EQUAL)) {
+            for (gong in 0..11) {
+                val config = ToneConfig(law, 256f, gong)
+                val snapshot = TuningEngine.snapshot(config)
+
+                snapshot.pentatonic.indices.forEach { index ->
+                    val selected = TuningEngine.selectedPitch(config, PitchSelectionKind.FIVE_TONE, index)
+                    assertEquals("five-tone law=$law gong=$gong index=$index",
+                        snapshot.pentatonic[index].frequencyHz, selected.frequencyHz, 1e-9)
+                    assertEquals(snapshot.pentatonic[index].name, selected.name)
+                }
+
+                snapshot.twelveLus.indices.forEach { index ->
+                    val selected = TuningEngine.selectedPitch(config, PitchSelectionKind.TWELVE_LU, index)
+                    assertEquals("twelve-lu law=$law gong=$gong index=$index",
+                        snapshot.twelveLus[index].frequencyHz, selected.frequencyHz, 1e-9)
+                    assertEquals(snapshot.twelveLus[index].name, selected.name)
+                }
+            }
+        }
+    }
+
+    @Test fun selectedPitchRespondsToEveryGlobalParameter() {
+        val baseline = ToneConfig(LawMode.SANFEN, 256f, 0)
+        val changedLaw = baseline.copy(law = LawMode.EQUAL)
+        val changedAnchor = baseline.copy(huangzhongHz = 300f)
+        val changedGong = baseline.copy(gongIndex = 4)
+
+        val baselinePitch = TuningEngine.selectedPitch(baseline, PitchSelectionKind.FIVE_TONE, 2)
+        assertTrue(baselinePitch.frequencyHz != TuningEngine.selectedPitch(
+            changedLaw, PitchSelectionKind.FIVE_TONE, 2).frequencyHz)
+        assertTrue(baselinePitch.frequencyHz != TuningEngine.selectedPitch(
+            changedAnchor, PitchSelectionKind.FIVE_TONE, 2).frequencyHz)
+        assertTrue(baselinePitch.frequencyHz != TuningEngine.selectedPitch(
+            changedGong, PitchSelectionKind.FIVE_TONE, 2).frequencyHz)
+    }
+
 }
