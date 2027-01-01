@@ -51,7 +51,6 @@ object HarmonicGrouping {
         var best: HarmonicGroupEstimate? = null
         for (candidate in candidates) {
             val components = valid.mapNotNull { peak ->
-                val harmonic = (peak.frequencyHz / candidate).toInt().coerceIn(1, maxHarmonicNumber)
                 val options = (1..maxHarmonicNumber).map { h ->
                     val cents = 1200.0 * ln(peak.frequencyHz / (candidate * h)) / ln(2.0)
                     Triple(h, cents, abs(cents))
