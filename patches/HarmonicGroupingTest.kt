@@ -22,6 +22,18 @@ class HarmonicGroupingTest {
         assertTrue(result.components.none { kotlin.math.abs(it.frequencyHz - 329.63) < 1.0 })
     }
 
+    @Test fun doesNotInventAnUnobservedSubharmonicRootToAbsorbAnUnrelatedPeak() {
+        val result = HarmonicGrouping.estimate(listOf(
+            SpectralPeak(220.0, 1.0, 0.25),
+            SpectralPeak(440.4, 0.8, 0.20),
+            SpectralPeak(660.2, 0.5, 0.12),
+            SpectralPeak(329.63, 0.7, 0.18)
+        ))
+        assertNotNull(result)
+        assertEquals(220.0, result!!.candidateFundamentalHz, 0.2)
+        assertTrue(result.components.none { kotlin.math.abs(it.frequencyHz - 329.63) < 1.0 })
+    }
+
     @Test fun strongestSecondHarmonicDoesNotAutomaticallyBecomeCandidateRoot() {
         val result = HarmonicGrouping.estimate(listOf(
             SpectralPeak(220.0, 0.2, 0.2),
