@@ -50,6 +50,20 @@ internal object ToneProfileRules {
         normalize(profile.copy(name = newName))
 }
 
+internal object ToneSessionRules {
+    /** Switching executable historical law preserves the user's absolute anchor and gong position. */
+    fun configForHistoricalScheme(current: ToneConfig, schemeId: String): ToneConfig? {
+        val law = when (schemeId) {
+            HistoricalTuningCatalog.DEFAULT_SCHEME_ID -> LawMode.SANFEN
+            "zhu_zaiyu_equal_temperament" -> LawMode.EQUAL
+            else -> return null
+        }
+        val scheme = HistoricalTuningCatalog.findById(schemeId) ?: return null
+        if (scheme.implementation != HistoricalImplementation.CALCULATION_CORE) return null
+        return current.copy(law = law)
+    }
+}
+
 internal object ToneSession {
     var config by mutableStateOf(ToneConfig())
         private set
@@ -213,13 +227,9 @@ internal object ToneSession {
     fun activateHistoricalScheme(context: Context, id: String) {
         val scheme = HistoricalTuningCatalog.findById(id) ?: return
         if (scheme.implementation != HistoricalImplementation.CALCULATION_CORE) return
-        val expectedLaw = when (id) {
-            HistoricalTuningCatalog.DEFAULT_SCHEME_ID -> LawMode.SANFEN
-            "zhu_zaiyu_equal_temperament" -> LawMode.EQUAL
-            else -> return
-        }
+        val nextConfig = ToneSessionRules.configForHistoricalScheme(config, id) ?: return
         val before = snapshot()
-        applyConfig(context, ToneConfig(expectedLaw))
+        applyConfig(context, nextConfig)
         selectedToneIndex = 0
         selectedLyuIndex = 0
         pitchSelectionKind = PitchSelectionKind.FIVE_TONE
