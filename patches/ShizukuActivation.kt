@@ -78,12 +78,14 @@ object ShizukuActivation {
                 return
             }
             if (activeConnection != null) {
-                val status = if (connectionReady) {
-                    "独立 Shell 通道已连接"
+                if (connectionReady) {
+                    publish("独立 Shell 通道已连接", onResult, true, connectionGeneration.get())
                 } else {
-                    "连接状态待确认；请先重试断开或刷新 Shizuku 状态"
+                    // A previous Binder may have died while its unbind failed. The
+                    // home control invokes activate() when not ready, so use that
+                    // tap to retry cleanup instead of trapping the user in a no-op.
+                    stopActivation(onResult)
                 }
-                publish(status, onResult, connectionReady, connectionGeneration.get())
                 return
             }
             val token = connectionGeneration.incrementAndGet()
