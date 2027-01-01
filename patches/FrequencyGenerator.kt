@@ -23,10 +23,24 @@ internal fun FrequencyGeneratorCard() {
             Text("连续纯音测试源。默认 440 Hz，可拖动调节或选择常用频率。", style = MaterialTheme.typography.bodySmall)
             Text("%.2f Hz".format(hz), style = MaterialTheme.typography.displayMedium)
             Slider(value = hz, onValueChange = { hz = it; generator.setFrequency(it) }, valueRange = 80f..1200f)
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                listOf(128f, 220f, 256f, 432f, 440f, 512f, 880f).forEach {
-                    OutlinedButton(onClick = { hz = it; generator.setFrequency(it) }) { Text(it.toInt().toString()) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(128f, 220f, 256f, 432f).forEach {
+                    OutlinedButton(
+                        modifier = Modifier.weight(1f),
+                        onClick = { hz = it; generator.setFrequency(it) },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                    ) { Text(it.toInt().toString()) }
                 }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(440f, 512f, 880f).forEach {
+                    OutlinedButton(
+                        modifier = Modifier.weight(1f),
+                        onClick = { hz = it; generator.setFrequency(it) },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                    ) { Text(it.toInt().toString()) }
+                }
+                Spacer(Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
