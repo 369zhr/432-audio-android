@@ -30,7 +30,7 @@ data class EqSettings(
     fun normalized(): EqSettings = copy(
         preampDb = preampDb.coerceIn(-18f, 12f),
         graphicDb = List(16) { index -> (graphicDb.getOrNull(index) ?: 0f).coerceIn(-12f, 12f) },
-        parametricBands = parametricBands.take(16).map {
+        parametricBands = parametricBands.take(18).map {
             it.copy(
                 frequencyHz = it.frequencyHz.coerceIn(20f, 20000f),
                 gainDb = it.gainDb.coerceIn(-18f, 18f),
