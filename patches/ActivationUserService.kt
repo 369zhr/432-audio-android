@@ -66,13 +66,13 @@ class ActivationUserService : IActivationService.Stub() {
                 "音效配置及注册信息",
                 arrayOf(
                     "sh", "-c",
-                    "for root in /vendor/etc /odm/etc /system/etc; do [ -d \"\$root\" ] || continue; find \"\$root\" -type f \\( -name 'audio_effects.xml' -o -name 'audio_effects_config.xml' -o -name 'audio_effects*.xml' \\) 2>/dev/null; done | while IFS= read -r f; do echo \"=== \$f\"; grep -niE -C 3 'libraries|library|effects|effect|uuid|postprocess|stream|apply|path' \"\$f\" 2>/dev/null | head -n 180; done"
+                    "for root in /vendor/etc /odm/etc /product/etc /system_ext/etc /system/etc; do [ -d \"\$root\" ] || continue; find \"\$root\" -type f \\( -name 'audio_effects.xml' -o -name 'audio_effects_config.xml' -o -name 'audio_effects*.xml' -o -name 'audio_effects.conf' \\) 2>/dev/null; done | while IFS= read -r f; do echo \"=== \$f\"; grep -niE -C 4 'libraries|library|effects|effect|uuid|postprocess|stream|apply|path|preprocess' \"\$f\" 2>/dev/null | head -n 220; done"
                 ),
                 maxLines = 160
             ),
             CommandSpec(
                 "厂商音效库",
-                arrayOf("sh", "-c", "ls -la /vendor/lib64/soundfx /vendor/lib/soundfx 2>&1"),
+                arrayOf("sh", "-c", "for d in /vendor/lib64/soundfx /vendor/lib/soundfx /odm/lib64/soundfx /odm/lib/soundfx /product/lib64/soundfx /product/lib/soundfx /system_ext/lib64/soundfx /system_ext/lib/soundfx; do if [ -d \"\$d\" ]; then echo \"=== \$d\"; ls -la \"\$d\"; fi; done; true"),
                 maxLines = 60
             ),
             CommandSpec(
