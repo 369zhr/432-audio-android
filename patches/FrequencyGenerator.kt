@@ -256,7 +256,7 @@ private class TuningDspProbe(private val onReading: (Double?) -> Unit) {
             try { worker.join(1500) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
         }
         synchronized(this) {
-            if (track === audio && audio != null) {
+            if (track === audio && audio != null && worker?.isAlive != true) {
                 val dsp = engine
                 track = null
                 engine = null
