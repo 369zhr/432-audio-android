@@ -43,7 +43,7 @@ object GlobalAudioEffectInventory {
                     append("  type=${it.type}；uuid=${it.uuid}；connect=${it.connectMode}\n")
                 }
                 if (sorted.size > 32) append("……其余 ${sorted.size - 32} 项略。\n")
-                append("\n此扫描只枚举描述，不创建或启用效果。发现 EQ / DynamicsProcessing 不代表具备 Pitch Shift。")
+                append("\n此扫描会枚举描述，并短暂创建 Session 0 EQ 实例进行能力探测；不会启用效果或修改参数。发现 EQ / DynamicsProcessing 不代表具备 Pitch Shift。")
             }
         } catch (error: Throwable) {
             "系统音效枚举失败：${error.javaClass.simpleName}: ${error.message ?: "未知错误"}"
