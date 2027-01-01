@@ -408,9 +408,18 @@ internal fun TraditionalMusicLab() {
                 TextButton(onClick = {
                     val name = profileName.trim()
                     if (name.isNotEmpty()) {
-                        val updated = ToneProfile(name, config)
-                        if (editingProfileIndex >= 0 && editingProfileIndex < profiles.size) profiles[editingProfileIndex] = updated
-                        else profiles.add(updated)
+                        val updated = if (editingProfileIndex >= 0 && editingProfileIndex < profiles.size) {
+                            ToneProfileRules.rename(profiles[editingProfileIndex], name)
+                        } else {
+                            ToneProfileRules.normalize(ToneProfile(name, config))
+                        }
+                        if (updated != null) {
+                            if (editingProfileIndex >= 0 && editingProfileIndex < profiles.size) {
+                                profiles[editingProfileIndex] = updated
+                            } else {
+                                profiles.add(updated)
+                            }
+                        }
                         saveToneProfiles(context, profiles)
                         profileName = ""
                         editingProfileIndex = -1
